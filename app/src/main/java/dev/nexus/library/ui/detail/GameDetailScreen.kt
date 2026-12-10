@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.detail
 
+import dev.nexus.library.ui.common.RightStickScroll
 import dev.nexus.library.ui.emulators.PLAY_STORE_RETROARCH_WARNING
 import dev.nexus.library.ui.emulators.GuideDialog
 import dev.nexus.library.ui.emulators.EmulatorGuides
@@ -92,10 +93,12 @@ fun GameDetailScreen(
             val wide = maxWidth > 640.dp
             // Teléfono en horizontal: carátula más chica para que JUGAR quepa sin desplazarse.
             val short = maxHeight < 520.dp
+            val scroll = rememberScrollState()
+            RightStickScroll(scroll)
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(start = 32.dp, end = 32.dp, top = 12.dp, bottom = 72.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

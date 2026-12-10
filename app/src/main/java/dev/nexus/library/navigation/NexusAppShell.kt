@@ -290,16 +290,14 @@ private fun hintsFor(destination: NavDestination?, isTab: Boolean): List<PadHint
     destination.hasRoute(HomeRoute::class) -> listOf(
         PadHint(PadButton.A, "Abrir"),
         PadHint(PadButton.X, "Favorito"),
-        PadHint(PadButton.RS, "Carrusel"),
+        PadHint(PadButton.RS, "Carrusel / desplazar"),
         PadHint(PadButton.L2, "Tamaño", also = PadButton.R2),
-        PadHint(PadButton.L1, "Pestañas", also = PadButton.R1),
     )
     destination.hasRoute(LibraryRoute::class) -> listOf(
         PadHint(PadButton.A, "Abrir"),
         PadHint(PadButton.X, "Favorito"),
         PadHint(PadButton.Y, "Buscar"),
         PadHint(PadButton.L2, "Tamaño", also = PadButton.R2),
-        PadHint(PadButton.L1, "Pestañas", also = PadButton.R1),
     )
     destination.hasRoute(GameDetailRoute::class) -> listOf(
         PadHint(PadButton.A, "Aceptar"),
@@ -309,7 +307,6 @@ private fun hintsFor(destination: NavDestination?, isTab: Boolean): List<PadHint
     isTab -> listOf(
         PadHint(PadButton.A, "Aceptar"),
         PadHint(PadButton.Y, "Buscar"),
-        PadHint(PadButton.L1, "Pestañas", also = PadButton.R1),
     )
     else -> listOf(PadHint(PadButton.A, "Aceptar"), PadHint(PadButton.B, "Atrás"))
 }

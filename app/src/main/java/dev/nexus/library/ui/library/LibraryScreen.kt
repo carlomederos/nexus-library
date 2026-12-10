@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.library
 
+import dev.nexus.library.ui.common.RightStickScroll
 import dev.nexus.library.core.designsystem.component.LocalGamepadActive
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.BackHandler
@@ -91,6 +92,7 @@ fun LibraryScreen(
     CollectMessages(viewModel.messages)
     OnCoverSizeButtons(viewModel::stepCoverSize)
     val grid = rememberLazyGridState()
+    RightStickScroll(grid)
     // El campo de búsqueda solo se activa (y abre el teclado) al pulsarlo: con el mando, pasar por encima no basta.
     var editing by rememberSaveable { mutableStateOf(false) }
 

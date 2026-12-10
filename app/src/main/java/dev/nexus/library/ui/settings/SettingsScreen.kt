@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.settings
 
+import dev.nexus.library.ui.common.RightStickScroll
 import dev.nexus.library.core.model.BackgroundMode
 import android.net.Uri
 import android.content.Intent
@@ -80,9 +81,11 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
         try { context.startActivity(viewModel.homeSettingsIntent()) } catch (_: ActivityNotFoundException) { }
     }
 
+    val scroll = rememberScrollState()
+    RightStickScroll(scroll)
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 32.dp, vertical = 8.dp)
             .widthIn(max = 720.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -202,7 +205,7 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
         Section("Mando") {
             Text(
                 "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña · L2/R2: tamaño de carátulas · " +
-                    "palanca derecha: pasar el carrusel · X: favorito · Y: buscar · Start: inicio. " +
+                    "palanca derecha: arriba/abajo desplaza la pantalla y a los lados pasa el carrusel · X: favorito · Y: buscar · Start: inicio. " +
                     "Los botones en pantalla se dibujan como los de tu mando (PlayStation, Xbox o genérico).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextSecondary,

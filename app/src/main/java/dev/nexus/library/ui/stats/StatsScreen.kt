@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.stats
 
+import dev.nexus.library.ui.common.RightStickScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,9 +37,11 @@ import dev.nexus.library.ui.common.formatPlayTime
 fun StatsScreen(onOpenGame: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val scroll = rememberScrollState()
+    RightStickScroll(scroll)
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 32.dp, vertical = 8.dp)
             .widthIn(max = 760.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

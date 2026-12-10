@@ -1,5 +1,7 @@
 package dev.nexus.library
 
+import dev.nexus.library.ui.common.LocalRightStickY
+import androidx.compose.runtime.mutableFloatStateOf
 import dev.nexus.library.core.designsystem.component.PadStyle
 import dev.nexus.library.core.designsystem.component.LocalPadStyle
 import android.view.InputDevice
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     LocalShellCommands provides commands,
                     LocalGamepadActive provides gamepadActive.value,
                     LocalPadStyle provides padStyle.value,
+                    LocalRightStickY provides rightStickY,
                 ) {
                     NexusAppShell()
                 }
@@ -111,6 +114,8 @@ class MainActivity : ComponentActivity() {
     private var leftTriggerDown = false
     private var rightTriggerDown = false
     private var rightStick = 0
+    /** Palanca derecha vertical, para desplazar pantallas sin mover el foco. */
+    private val rightStickY = mutableFloatStateOf(0f)
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (Gamepad.isFromGamepad(event.source)) {
@@ -125,13 +130,16 @@ class MainActivity : ComponentActivity() {
             val device = event.device
             val usesZ = device?.getMotionRange(MotionEvent.AXIS_RZ, event.source) != null &&
                 device.getMotionRange(MotionEvent.AXIS_Z, event.source) != null
-            val stickX = if (usesZ || device?.getMotionRange(MotionEvent.AXIS_RX, event.source) == null) {
-                event.getAxisValue(MotionEvent.AXIS_Z)
-            } else {
-                event.getAxisValue(MotionEvent.AXIS_RX)
-            }
-            if (stickX > 0.6f && rightStick <= 0) commands.tryEmit(ShellCommand.CAROUSEL_NEXT)
-            if (stickX < -0.6f && rightStick >= 0) commands.tryEmit(ShellCommand.CAROUSEL_PREV)
+            val useRx = !usesZ && device?.getMotionRange(MotionEvent.AXIS_RX, event.source) != null
+            val stickX = event.getAxisValue(if (useRx) MotionEvent.AXIS_RX else MotionEvent.AXIS_Z)
+            val stickY = event.getAxisValue(if (useRx) MotionEvent.AXIS_RY else MotionEvent.AXIS_RZ)
+            // Zona muerta amplia y reescalada: el desplazamiento arranca suave desde 0.
+            rightStickY.floatValue = if (kotlin.math.abs(stickY) < STICK_DEADZONE) 0f
+            else (stickY - kotlin.math.sign(stickY) * STICK_DEADZONE) / (1f - STICK_DEADZONE)
+            // Solo cuenta como “a los lados” si domina sobre el eje vertical (desplazar en diagonal no pasa el carrusel).
+            val sideways = kotlin.math.abs(stickX) > kotlin.math.abs(stickY)
+            if (sideways && stickX > 0.6f && rightStick <= 0) commands.tryEmit(ShellCommand.CAROUSEL_NEXT)
+            if (sideways && stickX < -0.6f && rightStick >= 0) commands.tryEmit(ShellCommand.CAROUSEL_PREV)
             rightStick = when {
                 stickX > 0.6f -> 1
                 stickX < -0.6f -> -1
@@ -149,3 +157,5 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 }
+
+private const val STICK_DEADZONE = 0.3f

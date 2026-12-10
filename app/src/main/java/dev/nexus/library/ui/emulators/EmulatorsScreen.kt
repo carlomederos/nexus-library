@@ -1,5 +1,7 @@
 package dev.nexus.library.ui.emulators
 
+import dev.nexus.library.ui.common.RightStickScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,7 +77,10 @@ fun EmulatorsScreen(onBack: () -> Unit, viewModel: EmulatorsViewModel = hiltView
         )
     }
 
+    val list = rememberLazyListState()
+    RightStickScroll(list)
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(horizontal = 32.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

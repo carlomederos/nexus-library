@@ -1,5 +1,7 @@
 package dev.nexus.library.ui.apps
 
+import dev.nexus.library.ui.common.RightStickScroll
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -65,7 +67,10 @@ fun AllAppsScreen(viewModel: AllAppsViewModel = hiltViewModel()) {
         viewModel.refresh()
         onPauseOrDispose { }
     }
+    val grid = rememberLazyGridState()
+    RightStickScroll(grid)
     LazyVerticalGrid(
+        state = grid,
         columns = GridCells.Adaptive(96.dp),
         contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

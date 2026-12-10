@@ -1,5 +1,7 @@
 package dev.nexus.library.ui.addapp
 
+import dev.nexus.library.ui.common.RightStickScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,7 +109,9 @@ fun AddAppScreen(onBack: () -> Unit, viewModel: AddAppViewModel = hiltViewModel(
                 CircularProgressIndicator(color = NexusColors.Glow)
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+            val listState = rememberLazyListState()
+            RightStickScroll(listState)
+            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
                 items(list, key = { it.packageName }) { app -> AppRow(app) { viewModel.add(app) } }
             }
         }

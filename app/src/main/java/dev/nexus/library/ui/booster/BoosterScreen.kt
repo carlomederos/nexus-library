@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.booster
 
+import dev.nexus.library.ui.common.RightStickScroll
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.os.Build
@@ -64,9 +65,11 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
     }
     fun has(p: BoosterPermission) = granted[p] == true
 
+    val scroll = rememberScrollState()
+    RightStickScroll(scroll)
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 32.dp, vertical = 8.dp)
             .widthIn(max = 760.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

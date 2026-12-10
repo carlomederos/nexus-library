@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.home
 
+import dev.nexus.library.ui.common.RightStickScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -118,6 +119,7 @@ internal fun HomeContent(
             SideEffect { entered = true }
 
             val list = rememberLazyListState()
+            RightStickScroll(list)
             val scope = rememberCoroutineScope()
             ComfortableFocusScroll {
             BoxWithConstraints {
