@@ -26,7 +26,7 @@ import kotlin.math.abs
  * botones “Ocultar” (queda como una pestañita en el borde) y “Nexus” (volver a la biblioteca).
  * Se arrastra a cualquier lado y al soltarla se pega al borde más cercano. Solo con permiso de overlay.
  */
-class SessionOverlay(private val context: Context, private val gameTitle: String) {
+class SessionOverlay(private val context: Context, private val gameTitle: String, private val music: MusicControl) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var view: OverlayView? = null
     private val density = context.resources.displayMetrics.density
@@ -94,6 +94,16 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                                     card.mode = OverlayMode.COMPACT
                                     goHome()
                                 }
+                                OverlayAction.PREVIOUS, OverlayAction.PLAY_PAUSE, OverlayAction.NEXT -> {
+                                    val action = card.actionAt(e.x, e.y)
+                                    when (action) {
+                                        OverlayAction.PREVIOUS -> music.previous()
+                                        OverlayAction.NEXT -> music.next()
+                                        else -> music.playPause()
+                                    }
+                                    // La app de música tarda un instante en cambiar: se vuelve a leer en breve.
+                                    card.postDelayed({ card.setMusic(runCatching { music.nowPlaying() }.getOrNull()) }, 400)
+                                }
                                 null -> {
                                     card.mode = OverlayMode.COMPACT
                                     card.post { snapToEdge(card, params) }
@@ -135,6 +145,10 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
         view?.update(stats, elapsedMs)
     }
 
+    fun updateMusic(nowPlaying: NowPlaying?) {
+        view?.setMusic(nowPlaying)
+    }
+
     fun hide() {
         view?.let { runCatching { wm.removeView(it) } }
         view = null
@@ -144,7 +158,7 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
 /** Vista dibujada a mano (sin Compose: vive en una ventana del sistema fuera de la actividad). */
 private enum class OverlayMode { COMPACT, EXPANDED, DOCKED }
 
-private enum class OverlayAction { HIDE, HOME }
+private enum class OverlayAction { HIDE, HOME, PREVIOUS, PLAY_PAUSE, NEXT }
 
 private class OverlayView(context: Context, private val title: String) : View(context) {
     private val d = resources.displayMetrics.density
@@ -159,6 +173,17 @@ private class OverlayView(context: Context, private val title: String) : View(co
     private val expanded get() = mode == OverlayMode.EXPANDED
     private val hideButton = RectF()
     private val homeButton = RectF()
+    private val prevButton = RectF()
+    private val playButton = RectF()
+    private val nextButton = RectF()
+    private var nowPlaying: NowPlaying? = null
+    private val iconPath = android.graphics.Path()
+
+    fun setMusic(value: NowPlaying?) {
+        if (value?.key == nowPlaying?.key) return
+        nowPlaying = value
+        invalidate()
+    }
     private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val darkText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF07080C.toInt(); textSize = 12f * resources.displayMetrics.density; typeface = Typeface.DEFAULT_BOLD
@@ -167,6 +192,9 @@ private class OverlayView(context: Context, private val title: String) : View(co
     fun actionAt(x: Float, y: Float): OverlayAction? = when {
         hideButton.contains(x, y) -> OverlayAction.HIDE
         homeButton.contains(x, y) -> OverlayAction.HOME
+        prevButton.contains(x, y) -> OverlayAction.PREVIOUS
+        playButton.contains(x, y) -> OverlayAction.PLAY_PAUSE
+        nextButton.contains(x, y) -> OverlayAction.NEXT
         else -> null
     }
 
@@ -192,7 +220,7 @@ private class OverlayView(context: Context, private val title: String) : View(co
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         when (mode) {
-            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(196f).toInt())
+            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(244f).toInt())
             OverlayMode.DOCKED -> setMeasuredDimension(px(16f).toInt(), px(56f).toInt())
             OverlayMode.COMPACT -> setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
         }
@@ -282,14 +310,62 @@ private class OverlayView(context: Context, private val title: String) : View(co
         bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
             if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
 
+        // Música: lo que suena (si hay acceso) y anterior / pausa / siguiente.
+        y += px(20f)
+        val song = nowPlaying?.let { listOfNotNull(it.title, it.artist).joinToString(" · ") } ?: "Música"
+        val shownSong = TextUtils.ellipsize(song, android.text.TextPaint(muted), w - pad * 2 - px(112f), TextUtils.TruncateAt.END).toString()
+        canvas.drawText("♪ $shownSong", pad, y + px(14f), muted)
+        val size = px(30f)
+        val right = w - pad
+        nextButton.set(right - size, y, right, y + size)
+        playButton.set(right - size * 2 - px(4f), y, right - size - px(4f), y + size)
+        prevButton.set(right - size * 3 - px(8f), y, right - size * 2 - px(8f), y + size)
+        mediaButton(canvas, prevButton, 'p')
+        mediaButton(canvas, playButton, if (nowPlaying?.playing == true) 'u' else 'y')
+        mediaButton(canvas, nextButton, 'n')
+        y += size
+
         // Botones: medio ocultar la burbuja y volver a Nexus.
-        val top = y + px(18f)
+        val top = y + px(10f)
         val gap = px(8f)
         val bw = (w - pad * 2 - gap) / 2
         hideButton.set(pad, top, pad + bw, top + px(30f))
         homeButton.set(pad + bw + gap, top, w - pad, top + px(30f))
         button(canvas, hideButton, "◂ Ocultar", primary = false)
         button(canvas, homeButton, "⌂ Nexus", primary = true)
+    }
+
+    /** Botón redondo con icono: 'p' anterior, 'n' siguiente, 'y' reproducir, 'u' pausa. */
+    private fun mediaButton(canvas: Canvas, r: RectF, kind: Char) {
+        buttonPaint.shader = null
+        buttonPaint.color = if (kind == 'y' || kind == 'u') GLOW else 0xFF1C2130.toInt()
+        canvas.drawCircle(r.centerX(), r.centerY(), r.width() / 2, buttonPaint)
+        fill.shader = null
+        fill.color = if (kind == 'y' || kind == 'u') 0xFF07080C.toInt() else TEXT
+        val s = r.width() * 0.32f
+        val cx = r.centerX()
+        val cy = r.centerY()
+        iconPath.reset()
+        when (kind) {
+            'y' -> {
+                iconPath.moveTo(cx - s * 0.6f, cy - s); iconPath.lineTo(cx + s, cy); iconPath.lineTo(cx - s * 0.6f, cy + s); iconPath.close()
+                canvas.drawPath(iconPath, fill)
+            }
+            'u' -> {
+                canvas.drawRect(cx - s * 0.8f, cy - s, cx - s * 0.2f, cy + s, fill)
+                canvas.drawRect(cx + s * 0.2f, cy - s, cx + s * 0.8f, cy + s, fill)
+            }
+            'n' -> {
+                iconPath.moveTo(cx - s, cy - s); iconPath.lineTo(cx + s * 0.5f, cy); iconPath.lineTo(cx - s, cy + s); iconPath.close()
+                canvas.drawPath(iconPath, fill)
+                canvas.drawRect(cx + s * 0.55f, cy - s, cx + s, cy + s, fill)
+            }
+            else -> {
+                iconPath.moveTo(cx + s, cy - s); iconPath.lineTo(cx - s * 0.5f, cy); iconPath.lineTo(cx + s, cy + s); iconPath.close()
+                canvas.drawPath(iconPath, fill)
+                canvas.drawRect(cx - s, cy - s, cx - s * 0.55f, cy + s, fill)
+            }
+        }
     }
 
     private fun button(canvas: Canvas, r: RectF, label: String, primary: Boolean) {

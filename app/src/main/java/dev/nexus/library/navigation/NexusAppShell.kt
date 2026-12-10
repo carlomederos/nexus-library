@@ -1,5 +1,8 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.LocalContext
+import dev.nexus.library.booster.NowPlaying
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -160,6 +163,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 }
                 ShellCommand.FAVORITE, ShellCommand.SMALLER_COVERS, ShellCommand.BIGGER_COVERS,
                 ShellCommand.CAROUSEL_PREV, ShellCommand.CAROUSEL_NEXT -> Unit
+                ShellCommand.MUSIC_TOGGLE -> viewModel.musicPlayPause()
             }
         }
     }
@@ -180,10 +184,23 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
+                val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
+                val context = LocalContext.current
+                val musicActions = remember(viewModel) {
+                    MusicActions(
+                        playPause = viewModel::musicPlayPause,
+                        next = viewModel::musicNext,
+                        previous = viewModel::musicPrevious,
+                        hasAccess = viewModel::musicHasAccess,
+                        requestAccess = { runCatching { context.startActivity(viewModel.musicAccessIntent()) } },
+                    )
+                }
                 TopBar(
                     tabs,
                     currentTab,
                     onSelect = { goTo(tabs[it].route) },
+                    nowPlaying = nowPlaying,
+                    musicActions = musicActions,
                     modifier = Modifier.cutoutPadding(),
                 )
             }
@@ -316,6 +333,8 @@ private fun TopBar(
     tabs: List<TopTab>,
     currentTab: Int,
     onSelect: (Int) -> Unit,
+    nowPlaying: NowPlaying?,
+    musicActions: MusicActions,
     modifier: Modifier = Modifier,
 ) {
     val gamepad = LocalGamepadActive.current
@@ -344,6 +363,8 @@ private fun TopBar(
         if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 4.dp), size = glyph)
         TabStrip(tabs, currentTab, onSelect, compact, Modifier.weight(1f))
         if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 4.dp, end = if (compact) 10.dp else 14.dp), size = glyph)
+        MusicChip(nowPlaying, compact, musicActions)
+        Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
         StatusHud(compact)
     }
     }

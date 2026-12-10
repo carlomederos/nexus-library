@@ -24,5 +24,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Sesión de juego: restaura los ajustes del sistema al salir del juego y muestra el overlay de rendimiento." />
         </service>
+        <!-- Controles de música: permite ver qué suena en otras apps. No lee notificaciones. -->
+        <service
+            android:name=".MusicListenerService"
+            android:exported="true"
+            android:label="Nexus · controles de música"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

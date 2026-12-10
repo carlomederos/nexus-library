@@ -38,6 +38,7 @@ class GameSessionService : Service() {
     @Inject lateinit var permissions: BoosterPermissions
     @Inject lateinit var statsReader: DeviceStatsReader
     @Inject lateinit var detector: ForegroundAppDetector
+    @Inject lateinit var music: MusicControl
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var loop: Job? = null
@@ -69,7 +70,7 @@ class GameSessionService : Service() {
         val session = store.currentSession() ?: return stopSelf()
         val settings = store.settings.first()
         if (settings.overlay && permissions.canDrawOverlays()) {
-            overlay = SessionOverlay(this, session.gameTitle).also { it.show() }
+            overlay = SessionOverlay(this, session.gameTitle, music).also { it.show() }
         }
         var lastSeenInGame = session.startedAt
         var warned = false
@@ -88,6 +89,7 @@ class GameSessionService : Service() {
 
             val stats = statsReader.read()
             overlay?.update(stats, now - session.startedAt)
+            overlay?.let { o -> o.updateMusic(withContext(Dispatchers.Default) { runCatching { music.nowPlaying() }.getOrNull() }) }
             if (settings.thermalWarning && stats.thermal.isConcerning && !warned && permissions.canPostNotifications()) {
                 warned = true
                 getSystemService(NotificationManager::class.java).notify(THERMAL_ID, thermalNotification(stats))

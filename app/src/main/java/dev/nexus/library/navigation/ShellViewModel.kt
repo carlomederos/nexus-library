@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.booster.GameSessionManager
+import dev.nexus.library.booster.MusicControl
+import dev.nexus.library.booster.NowPlaying
 import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.data.sync.RomLibrary
 import dev.nexus.library.core.data.prefs.UserPreferences
@@ -25,12 +27,23 @@ class ShellViewModel @Inject constructor(
     private val romLibrary: RomLibrary,
     private val artworkScheduler: ArtworkScheduler,
     private val sessions: GameSessionManager,
+    private val music: MusicControl,
     prefs: UserPreferences,
     homeMode: HomeMode,
 ) : ViewModel() {
 
     /** En modo launcher se muestra la pestaña Apps (cajón de aplicaciones). */
     val launcherMode = homeMode.enabled
+
+    /** Música que suena en otra app (null si nada o sin acceso a notificaciones). */
+    val nowPlaying: StateFlow<NowPlaying?> =
+        music.nowPlayingFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun musicPlayPause() = music.playPause()
+    fun musicNext() = music.next()
+    fun musicPrevious() = music.previous()
+    fun musicHasAccess() = music.hasAccess()
+    fun musicAccessIntent() = music.accessIntent()
 
     /** Fondo elegido en Ajustes (animado, liso, imagen o video). */
     val background: StateFlow<AppBackground> =
