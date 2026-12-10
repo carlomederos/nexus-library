@@ -112,11 +112,7 @@
       "extras": {
         "ROM": "{path}",
         "LIBRETRO": "/data/data/{package}/cores/{core}",
-        "CONFIGFILE": "/storage/emulated/0/Android/data/{package}/files/retroarch.cfg",
-        "IME": "com.android.inputmethod.latin/.LatinIME",
-        "DATADIR": "/data/data/{package}",
-        "SDCARD": "/storage/emulated/0",
-        "EXTERNAL": "/storage/emulated/0/Android/data/{package}/files"
+        "CONFIGFILE": "/storage/emulated/0/Android/data/{package}/files/retroarch.cfg"
       },
       "altCores": {
             "nes": [

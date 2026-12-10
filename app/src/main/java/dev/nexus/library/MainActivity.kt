@@ -121,7 +121,15 @@ class MainActivity : ComponentActivity() {
             if (left > 0.5f && !leftTriggerDown) commands.tryEmit(ShellCommand.SMALLER_COVERS)
             if (right > 0.5f && !rightTriggerDown) commands.tryEmit(ShellCommand.BIGGER_COVERS)
             // Palanca derecha a los lados: pasar el carrusel de Inicio (un paso por empujón).
-            val stickX = event.getAxisValue(MotionEvent.AXIS_Z)
+            // Según el mando, la palanca derecha llega como Z/RZ (Xbox, DualSense) o como RX/RY (muchos genéricos).
+            val device = event.device
+            val usesZ = device?.getMotionRange(MotionEvent.AXIS_RZ, event.source) != null &&
+                device.getMotionRange(MotionEvent.AXIS_Z, event.source) != null
+            val stickX = if (usesZ || device?.getMotionRange(MotionEvent.AXIS_RX, event.source) == null) {
+                event.getAxisValue(MotionEvent.AXIS_Z)
+            } else {
+                event.getAxisValue(MotionEvent.AXIS_RX)
+            }
             if (stickX > 0.6f && rightStick <= 0) commands.tryEmit(ShellCommand.CAROUSEL_NEXT)
             if (stickX < -0.6f && rightStick >= 0) commands.tryEmit(ShellCommand.CAROUSEL_PREV)
             rightStick = when {

@@ -135,16 +135,23 @@ class EmulatorRegistry @Inject constructor(
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
 
-        private val EMULATOR_HINTS = listOf(
-            "emu", "retro", "lemuroid", "drastic", "ppsspp", "dolphin", "citra", "azahar", "yuzu", "suyu", "sudachi",
-            "citron", "eden", "skyline", "strato", "mupen", "melon", "aether", "nether", "duckstation", "epsxe", "fpse",
-            "snes", "nes.", "gba", "gbc", "n64", "psx", "ps2", "psp", "nds", "3ds", "mame", "flycast", "redream",
-            "vita3k", "john", "nostalgia", "pizzaboy", "myboy", "classicboy", "winlator", "dosbox", "scummvm",
+        /** Palabras que empiezan así (“retroarch”, “lemuroid”, “emulator”…). */
+        private val PREFIX_HINTS = listOf(
+            "emulat", "retro", "lemuroid", "drastic", "ppsspp", "dolphin", "citra", "azahar", "sudachi", "citron",
+            "skyline", "strato", "mupen", "melonds", "aether", "nether", "duckstation", "epsxe", "fpse", "snes9x",
+            "flycast", "redream", "vita3k", "nostalgia", "pizzaboy", "myboy", "classicboy", "winlator", "dosbox",
+            "scummvm", "johnemu", "gamecube", "playstation", "gameboy",
+        )
+
+        /** Palabras exactas (cortas, para no confundir apps como “Temu” o “Business”). */
+        private val EXACT_HINTS = setOf(
+            "emu", "nes", "snes", "gba", "gbc", "n64", "psx", "ps2", "psp", "nds", "3ds", "mame", "yuzu", "suyu",
+            "eden", "john", "gb", "md",
         )
 
         fun looksLikeEmulator(pkg: String, label: String): Boolean {
-            val text = "$pkg $label".lowercase()
-            return EMULATOR_HINTS.any { it in text }
+            val words = "$pkg $label".lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+            return words.any { w -> w in EXACT_HINTS || PREFIX_HINTS.any { w.startsWith(it) } || w.endsWith("emu") && w.length > 5 }
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.ui.text.style.TextAlign
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -153,7 +154,7 @@ private fun StatusPanel(battery: BatteryState?, memory: MemoryState?, network: N
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
-            .width(300.dp)
+            .width(360.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(NexusColors.Surface.copy(alpha = 0.97f))
             .border(1.dp, NexusColors.Outline, RoundedCornerShape(18.dp))
@@ -173,12 +174,12 @@ private fun StatusPanel(battery: BatteryState?, memory: MemoryState?, network: N
         }
         storage?.let { (free, total) ->
             val used = 1f - free.toFloat() / total
-            PanelBar("Almacenamiento", "${gb(free)} GB libres de ${gb(total)}", used, if (used > 0.9f) NexusColors.Danger else NexusColors.GlowCyan)
+            PanelBar("Almacenamiento", "${gb(free)} GB libres de ${gb(total)} GB", used, if (used > 0.9f) NexusColors.Danger else NexusColors.GlowCyan)
         }
         battery?.let { b ->
             PanelBar(
                 "Batería",
-                "${b.level} %" + (if (b.charging) " · cargando ⚡" else "") + (b.tempC?.let { " · $it °C" } ?: ""),
+                "${b.level} %" + (if (b.charging) " ⚡" else "") + (b.tempC?.let { " · $it °C" } ?: ""),
                 b.level / 100f,
                 when {
                     b.charging -> NexusColors.Glow
@@ -209,9 +210,16 @@ private fun StatusPanel(battery: BatteryState?, memory: MemoryState?, network: N
 private fun PanelBar(title: String, value: String, fraction: Float, color: Color) {
     val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(600), label = "panelBar")
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = NexusColors.TextSecondary)
-            Text(value, style = MaterialTheme.typography.labelLarge, color = NexusColors.TextPrimary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodySmall, color = NexusColors.TextSecondary, maxLines = 1)
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = NexusColors.TextPrimary,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
         }
         Box(
             Modifier
@@ -233,8 +241,8 @@ private fun PanelBar(title: String, value: String, fraction: Float, color: Color
 @Composable
 private fun PanelFact(label: String, value: String) {
     Column {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted)
-        Text(value, style = MaterialTheme.typography.labelLarge, color = NexusColors.TextPrimary)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = NexusColors.TextMuted)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = NexusColors.TextPrimary)
     }
 }
 

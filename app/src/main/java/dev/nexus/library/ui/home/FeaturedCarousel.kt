@@ -1,12 +1,13 @@
 package dev.nexus.library.ui.home
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.focusable
 import dev.nexus.library.core.designsystem.component.LocalGamepadActive
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.Key
 import dev.nexus.library.input.ShellCommand
 import dev.nexus.library.input.LocalShellCommands
@@ -97,8 +98,10 @@ fun FeaturedCarousel(
     onFocusEnter: () -> Unit = {},
 ) {
     val pager = rememberPagerState { games.size }
-    // Botón Jugar de cada página: tras pasar con la palanca, el foco salta al de la página nueva.
-    val playFocus = remember(games) { games.associate { it.id to FocusRequester() } }
+    // Con mando, todo el carrusel es UN solo punto de foco: así nunca se pierde al cambiar de juego.
+    // ← → mueven entre Jugar, Detalles y el juego anterior/siguiente; A activa el botón marcado.
+    val carouselFocus = remember { FocusRequester() }
+    var selectedButton by remember { mutableIntStateOf(0) } // 0 = Jugar, 1 = Detalles
     val scope = rememberCoroutineScope()
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     var focusInside by remember { mutableStateOf(false) }
@@ -109,30 +112,29 @@ fun FeaturedCarousel(
     LaunchedEffect(pager, games) {
         snapshotFlow { pager.currentPage }.collect { games.getOrNull(it)?.let(currentChange) }
     }
-    // Palanca derecha: cambiar de juego directamente, sin pasar por Jugar/Detalles.
-    val commands = LocalShellCommands.current
-    // Cambia de juego y, si el foco estaba en el carrusel, lo lleva al Jugar del juego nuevo.
-    suspend fun goTo(target: Int) {
+    fun goTo(target: Int) {
+        if (target !in games.indices) return
         userTouched = true
-        val keepFocus = focusInside
-        pager.animateScrollToPage(target, animationSpec = tween(450))
-        if (keepFocus) runCatching { playFocus[games[target].id]?.requestFocus() }
+        selectedButton = 0
+        scope.launch { pager.animateScrollToPage(target, animationSpec = tween(420)) }
     }
+    // Palanca derecha: cambiar de juego directamente, esté donde esté el foco.
+    val commands = LocalShellCommands.current
     LaunchedEffect(commands, pager, games) {
         commands.collect { command ->
             when (command) {
-                ShellCommand.CAROUSEL_NEXT -> goTo((pager.currentPage + 1) % games.size)
-                ShellCommand.CAROUSEL_PREV -> goTo((pager.currentPage - 1 + games.size) % games.size)
+                ShellCommand.CAROUSEL_NEXT -> goTo((pager.targetPage + 1) % games.size)
+                ShellCommand.CAROUSEL_PREV -> goTo((pager.targetPage - 1 + games.size) % games.size)
                 else -> Unit
             }
         }
     }
-    // Al empezar a usar el mando (o al abrir Inicio con él), el foco arranca en Jugar del juego destacado.
+    // Al empezar a usar el mando (o al abrir Inicio con él), el foco arranca en el carrusel.
     val gamepad = LocalGamepadActive.current
     LaunchedEffect(gamepad) {
         if (gamepad && !focusInside) {
             withFrameNanos { }
-            runCatching { playFocus[games[pager.currentPage].id]?.requestFocus() }
+            runCatching { carouselFocus.requestFocus() }
         }
     }
     LaunchedEffect(pager, focusInside, userTouched, games.size) {
@@ -140,6 +142,30 @@ fun FeaturedCarousel(
         while (true) {
             delay(AUTO_ADVANCE_MS)
             pager.animateScrollToPage((pager.currentPage + 1) % games.size, animationSpec = tween(750))
+        }
+    }
+    val carouselKeys = Modifier.onPreviewKeyEvent { event ->
+        val down = event.type == KeyEventType.KeyDown
+        when (event.key) {
+            Key.DirectionLeft -> {
+                if (down) {
+                    if (selectedButton == 1) selectedButton = 0 else if (pager.targetPage > 0) goTo(pager.targetPage - 1)
+                }
+                true
+            }
+            Key.DirectionRight -> {
+                if (down) {
+                    if (selectedButton == 0) selectedButton = 1 else if (pager.targetPage < games.lastIndex) goTo(pager.targetPage + 1)
+                }
+                true
+            }
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
+                if (event.type == KeyEventType.KeyUp) {
+                    games.getOrNull(pager.targetPage)?.let { if (selectedButton == 0) onPlay(it) else onOpen(it) }
+                }
+                true
+            }
+            else -> false
         }
     }
 
@@ -158,10 +184,16 @@ fun FeaturedCarousel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
+                    .focusRequester(carouselFocus)
                     .onFocusChanged {
-                        if (it.hasFocus && !focusInside) onFocusEnter()
-                        focusInside = it.hasFocus
-                    },
+                        if (it.isFocused && !focusInside) {
+                            selectedButton = 0
+                            onFocusEnter()
+                        }
+                        focusInside = it.isFocused
+                    }
+                    .then(carouselKeys)
+                    .focusable(),
             ) { page ->
                 val game = games[page]
                 val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
@@ -169,14 +201,11 @@ fun FeaturedCarousel(
                     game = game,
                     compact = compact,
                     current = page == pager.currentPage,
+                    highlightedButton = if (focusInside && page == pager.targetPage) selectedButton else null,
                     onOpen = {
                         if (page == pager.currentPage) onOpen(game) else scope.launch { pager.animateScrollToPage(page) }
                     },
                     onPlay = { onPlay(game) },
-                    playFocus = playFocus.getValue(game.id),
-                    // D-pad: derecha desde Detalles / izquierda desde Jugar pasan de juego, sin perderse.
-                    onNext = { if (page < games.lastIndex) scope.launch { goTo(page + 1) } },
-                    onPrev = { if (page > 0) scope.launch { goTo(page - 1) } },
                     modifier = Modifier.graphicsLayer {
                         val s = lerp(1f, 0.84f, distance)
                         scaleX = s
@@ -202,15 +231,20 @@ private fun FeaturedPage(
     game: Game,
     compact: Boolean,
     current: Boolean,
+    highlightedButton: Int?,
     onOpen: () -> Unit,
     onPlay: () -> Unit,
-    playFocus: FocusRequester,
-    onNext: () -> Unit,
-    onPrev: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tint = game.dominantColor?.let(::Color) ?: NexusColors.Accent
-    val border by animateColorAsState(if (current) tint.copy(alpha = 0.55f) else Color.Transparent, label = "pageBorder")
+    val border by animateColorAsState(
+        when {
+            highlightedButton != null -> NexusColors.Glow.copy(alpha = 0.9f)
+            current -> tint.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        label = "pageBorder",
+    )
     Box(
         modifier
             .fillMaxSize()
@@ -282,23 +316,20 @@ private fun FeaturedPage(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    // Solo los botones del juego central reciben foco: los de las tarjetas vecinas no confunden.
+                    // El foco del mando lo lleva el carrusel entero; aquí solo se marca el botón elegido.
                     NexusButton(
                         "Jugar",
                         onClick = onPlay,
                         style = NexusButtonStyle.Primary,
                         leading = "▶",
-                        modifier = Modifier
-                            .focusRequester(playFocus)
-                            .focusProperties { canFocus = current }
-                            .onPreviewKeyEvent { it.isPress(Key.DirectionLeft).also { pressed -> if (pressed) onPrev() } },
+                        highlighted = highlightedButton == 0,
+                        modifier = Modifier.focusProperties { canFocus = false },
                     )
                     NexusButton(
                         "Detalles",
                         onClick = onOpen,
-                        modifier = Modifier
-                            .focusProperties { canFocus = current }
-                            .onPreviewKeyEvent { it.isPress(Key.DirectionRight).also { pressed -> if (pressed) onNext() } },
+                        highlighted = highlightedButton == 1,
+                        modifier = Modifier.focusProperties { canFocus = false },
                     )
                 }
             }
@@ -379,5 +410,3 @@ private fun PageIndicator(count: Int, current: Int, onSelect: (Int) -> Unit, mod
         }
     }
 }
-
-private fun KeyEvent.isPress(key: Key): Boolean = type == KeyEventType.KeyDown && this.key == key

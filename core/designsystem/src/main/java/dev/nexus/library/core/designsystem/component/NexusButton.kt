@@ -57,9 +57,12 @@ fun NexusButton(
     large: Boolean = false,
     pulse: Boolean = false,
     textColor: Color? = null,
+    /** Se dibuja como enfocado aunque el foco real lo lleve un contenedor (p. ej. el carrusel de Inicio). */
+    highlighted: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val reallyFocused by interaction.collectIsFocusedAsState()
+    val focused = reallyFocused || highlighted
     val pressed by interaction.collectIsPressedAsState()
     val primary = style == NexusButtonStyle.Primary
 

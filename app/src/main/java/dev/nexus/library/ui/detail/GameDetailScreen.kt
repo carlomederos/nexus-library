@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.detail
 
+import androidx.compose.ui.window.DialogProperties
 import dev.nexus.library.launcher.emulator.EmulatorOption
 import dev.nexus.library.launcher.emulator.InstalledApp
 import androidx.compose.foundation.layout.heightIn
@@ -359,11 +360,13 @@ private fun EmulatorDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 680.dp),
         containerColor = NexusColors.Surface,
         title = { Text("¿Con qué quieres jugar?", color = NexusColors.TextPrimary) },
         text = {
             Column(
-                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -454,7 +457,7 @@ private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun EmulatorRow(name: String, detail: String?, onUse: () -> Unit, onPlayOnce: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            Text(name, color = NexusColors.TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = NexusColors.TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             detail?.let { Text(it, color = NexusColors.Glow, style = MaterialTheme.typography.labelSmall) }
         }
         TextButton(onClick = onUse) { Text("Usar", color = NexusColors.Glow) }
