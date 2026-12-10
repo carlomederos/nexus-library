@@ -16,7 +16,8 @@ El plan completo está en [PLAN.md](PLAN.md).
 | `:core:data` | Repositorios, sincronización de la biblioteca, carátulas, preferencias |
 | `:core:network` | Cliente de SteamGridDB (Ktor) |
 | `:scanner:android` | Detección y clasificación de apps instaladas (juego / emulador / otra) |
-| `:launcher` | Abre los juegos |
+| `:scanner:roms` | Escaneo de carpetas SAF e identificación de ROMs (sistema, título, multidisco) |
+| `:launcher` | Abre juegos nativos y ROMs con plantillas de emuladores (`launcher/src/main/assets/emulators.json`) |
 
 ## Compilar
 
@@ -27,3 +28,11 @@ Requisitos: JDK 17+ (probado con 21) y Android SDK con la plataforma 37.1 (Gradl
 ```
 
 El APK queda en `app/build/outputs/apk/debug/`.
+
+## Emuladores
+
+Las plantillas de `emulators.json` dicen cómo abrir una ROM en cada emulador (actividad, extras, URI o ruta).
+Están basadas en la documentación de cada emulador y de otros frontends; **hay que verificarlas en un
+dispositivo real** porque los emuladores cambian entre versiones. Si la actividad de una plantilla ya no existe,
+la app reintenta en modo genérico (“abrir archivo con…”). Para agregar un emulador: añade su plantilla al JSON y
+su paquete a `<queries>` en `launcher/src/main/AndroidManifest.xml` (un test lo comprueba).

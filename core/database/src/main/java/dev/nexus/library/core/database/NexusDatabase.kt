@@ -4,6 +4,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import dev.nexus.library.core.database.dao.GameDao
+import dev.nexus.library.core.database.dao.RomFolderDao
 import dev.nexus.library.core.database.entity.GameEntity
 import dev.nexus.library.core.database.entity.PlaySessionEntity
 import dev.nexus.library.core.database.entity.RomFolderEntity
@@ -16,4 +17,5 @@ import dev.nexus.library.core.database.entity.RomFolderEntity
 )
 abstract class NexusDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
+    abstract fun romFolderDao(): RomFolderDao
 }

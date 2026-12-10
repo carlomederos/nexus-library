@@ -9,12 +9,16 @@ import dev.nexus.library.core.data.artwork.ArtworkRepository
 import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.repository.GameRepository
 import dev.nexus.library.core.model.Game
+import dev.nexus.library.core.model.GameType
 import dev.nexus.library.launcher.GameLauncher
+import dev.nexus.library.launcher.emulator.EmulatorOption
+import dev.nexus.library.launcher.emulator.EmulatorRegistry
 import dev.nexus.library.navigation.GameDetailRoute
 import dev.nexus.library.ui.common.userMessage
 import dev.nexus.library.work.ArtworkScheduler
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -29,12 +33,23 @@ class GameDetailViewModel @Inject constructor(
     private val artwork: ArtworkRepository,
     private val artworkScheduler: ArtworkScheduler,
     private val prefs: UserPreferences,
+    private val registry: EmulatorRegistry,
 ) : ViewModel() {
 
     private val gameId = savedStateHandle.toRoute<GameDetailRoute>().gameId
 
     val game: StateFlow<Game?> = repository.observeGame(gameId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Solo ROMs: emuladores instalados compatibles y el que se usará. */
+    val emulator: StateFlow<EmulatorChoice?> = game.map { g ->
+        if (g == null || g.type != GameType.ROM) return@map null
+        EmulatorChoice(
+            installed = registry.optionsFor(g.platformId).filter { it.isInstalled },
+            current = launcher.resolveEmulator(g),
+            isOverride = g.emulatorOverrideId != null,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
@@ -58,8 +73,17 @@ class GameDetailViewModel @Inject constructor(
         _messages.send("Buscando carátula…")
     }
 
+    /** null = volver al emulador predeterminado del sistema. */
+    fun chooseEmulator(emulatorId: String?) = withGame { repository.setEmulatorOverride(it.id, emulatorId) }
+
     private fun withGame(block: suspend (Game) -> Unit) {
         val current = game.value ?: return
         viewModelScope.launch { block(current) }
     }
 }
+
+data class EmulatorChoice(
+    val installed: List<EmulatorOption>,
+    val current: EmulatorOption?,
+    val isOverride: Boolean,
+)

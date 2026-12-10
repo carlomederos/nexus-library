@@ -27,6 +27,9 @@ internal class OfflineGameRepository @Inject constructor(
 
     override suspend fun setHidden(id: String, hidden: Boolean) = gameDao.setHidden(id, hidden)
 
+    override suspend fun setEmulatorOverride(id: String, emulatorId: String?) =
+        gameDao.setEmulatorOverride(id, emulatorId)
+
     override suspend fun markPlayed(id: String, timestamp: Long) = gameDao.markPlayed(id, timestamp)
 
     private fun Flow<List<GameEntity>>.asModels() = map { list -> list.map { it.asModel() } }

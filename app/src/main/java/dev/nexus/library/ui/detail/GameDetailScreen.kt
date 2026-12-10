@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,7 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,7 +71,7 @@ fun GameDetailScreen(
                     .padding(horizontal = 32.dp, vertical = 16.dp),
             ) {
                 TextButton(onClick = onBack) {
-                    Text("â€¹  Volver", color = NexusColors.TextSecondary, style = MaterialTheme.typography.titleMedium)
+                    Text("‹  Volver", color = NexusColors.TextSecondary, style = MaterialTheme.typography.titleMedium)
                 }
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Bottom) {
@@ -119,7 +123,7 @@ private fun Backdrop(game: Game) {
 @Composable
 private fun Info(game: Game, viewModel: GameDetailViewModel, modifier: Modifier) {
     val playFocus = remember { FocusRequester() }
-    // Con mando, el foco empieza en â€œJugarâ€.
+    // Con mando, el foco empieza en “Jugar”.
     LaunchedEffect(game.id) { runCatching { playFocus.requestFocus() } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -139,6 +143,8 @@ private fun Info(game: Game, viewModel: GameDetailViewModel, modifier: Modifier)
             overflow = TextOverflow.Ellipsis,
         )
         Text(statsLine(game), style = MaterialTheme.typography.bodyLarge, color = NexusColors.TextSecondary)
+        val emulator by viewModel.emulator.collectAsStateWithLifecycle()
+        emulator?.let { EmulatorPicker(it, viewModel::chooseEmulator) }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
@@ -148,9 +154,45 @@ private fun Info(game: Game, viewModel: GameDetailViewModel, modifier: Modifier)
                 modifier = Modifier.focusRequester(playFocus),
             ) { Text("JUGAR", style = MaterialTheme.typography.titleMedium) }
 
-            DetailAction(if (game.isFavorite) "â˜… Favorito" else "â˜† Favorito", viewModel::toggleFavorite)
+            DetailAction(if (game.isFavorite) "★ Favorito" else "☆ Favorito", viewModel::toggleFavorite)
             DetailAction(if (game.isHidden) "Mostrar" else "Ocultar", viewModel::toggleHidden)
-            DetailAction("Buscar carÃ¡tula", viewModel::searchArtwork)
+            DetailAction("Buscar carátula", viewModel::searchArtwork)
+        }
+    }
+}
+
+@Composable
+private fun EmulatorPicker(choice: EmulatorChoice, onChoose: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    if (choice.current == null) {
+        Text(
+            "⚠ No hay emulador instalado para este sistema. Instálalo desde Ajustes → Emuladores y ROMs.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = NexusColors.Warning,
+        )
+        return
+    }
+    Box {
+        TextButton(onClick = { open = true }, enabled = choice.installed.size > 1 || choice.isOverride) {
+            Text(
+                "Se abre con: ${choice.current.template.name}" + if (choice.installed.size > 1 || choice.isOverride) "  ▾" else "",
+                style = MaterialTheme.typography.titleMedium,
+                color = NexusColors.Glow,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choice.installed.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.template.name) },
+                    onClick = { open = false; onChoose(option.template.id) },
+                )
+            }
+            if (choice.isOverride) {
+                DropdownMenuItem(
+                    text = { Text("Usar el predeterminado del sistema") },
+                    onClick = { open = false; onChoose(null) },
+                )
+            }
         }
     }
 }
@@ -165,5 +207,5 @@ private fun DetailAction(label: String, onClick: () -> Unit) {
 private fun statsLine(game: Game): String {
     val last = game.lastPlayedAt?.let { "Jugado " + relativeTimeEs(it, System.currentTimeMillis()) } ?: "Nunca jugado"
     val hours = game.totalPlayTimeMs / 3_600_000
-    return if (hours > 0) "$last Â· $hours h en total" else last
+    return if (hours > 0) "$last · $hours h en total" else last
 }

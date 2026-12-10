@@ -14,5 +14,6 @@ interface GameRepository {
     suspend fun addNew(games: List<Game>)
     suspend fun setFavorite(id: String, favorite: Boolean)
     suspend fun setHidden(id: String, hidden: Boolean)
+    suspend fun setEmulatorOverride(id: String, emulatorId: String?)
     suspend fun markPlayed(id: String, timestamp: Long = System.currentTimeMillis())
 }

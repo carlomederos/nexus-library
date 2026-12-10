@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.nexus.library.core.database.NexusDatabase
 import dev.nexus.library.core.database.dao.GameDao
+import dev.nexus.library.core.database.dao.RomFolderDao
 import javax.inject.Singleton
 
 @Module
@@ -21,4 +22,7 @@ object DatabaseModule {
 
     @Provides
     fun provideGameDao(db: NexusDatabase): GameDao = db.gameDao()
+
+    @Provides
+    fun provideRomFolderDao(db: NexusDatabase): RomFolderDao = db.romFolderDao()
 }

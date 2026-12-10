@@ -7,6 +7,8 @@ import androidx.room.Query
 import dev.nexus.library.core.database.entity.GameEntity
 import kotlinx.coroutines.flow.Flow
 
+data class PlatformCount(val platformId: String, val count: Int)
+
 @Dao
 interface GameDao {
     /** Biblioteca visible: no ocultos y (si son nativos) instalados. */
@@ -61,6 +63,18 @@ interface GameDao {
 
     @Query("UPDATE games SET artworkCheckedAt = NULL WHERE coverUrl IS NULL")
     suspend fun resetMissingArtworkChecks()
+
+    @Query("SELECT id FROM games WHERE type = 'ROM' AND romUri LIKE :prefix || '%'")
+    suspend fun romIdsWithUriPrefix(prefix: String): List<String>
+
+    @Query("UPDATE games SET isInstalled = :installed WHERE id IN (:ids)")
+    suspend fun setInstalledByIds(ids: List<String>, installed: Boolean)
+
+    @Query("UPDATE games SET emulatorOverrideId = :emulatorId WHERE id = :id")
+    suspend fun setEmulatorOverride(id: String, emulatorId: String?)
+
+    @Query("SELECT platformId, COUNT(*) AS count FROM games WHERE type = 'ROM' AND isInstalled = 1 GROUP BY platformId")
+    fun observeRomCounts(): Flow<List<PlatformCount>>
 
     @Query("DELETE FROM games WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)

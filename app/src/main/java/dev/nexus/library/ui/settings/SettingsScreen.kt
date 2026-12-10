@@ -31,7 +31,7 @@ import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.ui.common.CollectMessages
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val hasKey by viewModel.hasApiKey.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     CollectMessages(viewModel.messages)
@@ -45,6 +45,18 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NexusColors.Glow)
+
+        Section("Emuladores y ROMs") {
+            Text(
+                "Agrega tus carpetas de ROMs y elige con qué emulador se abre cada sistema.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+            Button(
+                onClick = onOpenEmulators,
+                colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
+            ) { Text("Configurar emuladores y carpetas") }
+        }
 
         Section("Biblioteca") {
             Text(
@@ -89,7 +101,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 
         Section("Próximamente") {
             Text(
-                "Carpetas de ROMs y emuladores (Fase 2) · Game Booster (Fase 3).",
+                "Game Booster: no molestar, brillo fijo y modo rendimiento al jugar (Fase 3).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextMuted,
             )

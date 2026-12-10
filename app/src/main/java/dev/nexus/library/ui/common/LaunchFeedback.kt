@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.Flow
 fun LaunchResult.userMessage(): String? = when (this) {
     LaunchResult.Launched -> null
     LaunchResult.NotInstalled -> "Este juego ya no está instalado"
-    LaunchResult.RomsNotSupportedYet -> "Abrir ROMs llegará en la próxima fase"
+    is LaunchResult.NoEmulator ->
+        "No hay emulador de $platformName instalado" + (suggestion?.let { " (recomendado: ${it.name})" } ?: "")
+    is LaunchResult.NeedsRealPath ->
+        "$emulatorName necesita la ROM en la memoria interna o en una SD con ruta accesible"
     is LaunchResult.Failed -> "No se pudo abrir: $reason"
 }
 

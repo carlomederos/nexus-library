@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:network"))
     api(project(":scanner:android"))
+    api(project(":scanner:roms"))
     implementation(libs.androidx.datastore.preferences)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.hilt.android)

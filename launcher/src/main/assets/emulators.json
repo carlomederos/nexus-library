@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "notes": "storePackage = paquete a abrir en Google Play (null si el emulador no está en la tienda y se instala desde su web). Plantillas para abrir ROMs directamente en cada emulador. Marcadores: {uri} = URI SAF del archivo (con permiso de lectura concedido), {path} = ruta real (/storage/...), {package} = paquete instalado, {core} = núcleo de RetroArch del sistema. El orden de la lista es la preferencia por defecto de cada sistema. 'verified': false = basado en la documentación de cada emulador y de otros frontends, pendiente de probar en dispositivo real.",
+  "emulators": [
+    {
+      "id": "ppsspp",
+      "name": "PPSSPP",
+      "storePackage": "org.ppsspp.ppsspp",
+      "packages": ["org.ppsspp.ppssppgold", "org.ppsspp.ppsspp"],
+      "activity": "org.ppsspp.ppsspp.PpssppActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["psp"]
+    },
+    {
+      "id": "nethersx2",
+      "name": "NetherSX2 / AetherSX2",
+      "storePackage": null,
+      "packages": ["xyz.aethersx2.android"],
+      "activity": "xyz.aethersx2.android.EmulationActivity",
+      "action": "android.intent.action.MAIN",
+      "extras": { "bootPath": "{uri}" },
+      "platforms": ["ps2"]
+    },
+    {
+      "id": "duckstation",
+      "name": "DuckStation",
+      "storePackage": "com.github.stenzek.duckstation",
+      "packages": ["com.github.stenzek.duckstation"],
+      "activity": "com.github.stenzek.duckstation.EmulationActivity",
+      "action": "android.intent.action.MAIN",
+      "extras": { "bootPath": "{uri}" },
+      "platforms": ["psx"]
+    },
+    {
+      "id": "dolphin",
+      "name": "Dolphin",
+      "storePackage": "org.dolphinemu.dolphinemu",
+      "packages": ["org.dolphinemu.dolphinemu", "org.dolphinemu.handheld"],
+      "activity": "org.dolphinemu.dolphinemu.ui.main.MainActivity",
+      "action": "android.intent.action.MAIN",
+      "extras": { "AutoStartFile": "{uri}" },
+      "platforms": ["gc", "wii"]
+    },
+    {
+      "id": "drastic",
+      "name": "DraStic",
+      "storePackage": "com.dsemu.drastic",
+      "packages": ["com.dsemu.drastic"],
+      "activity": "com.dsemu.drastic.DraSticActivity",
+      "action": "android.intent.action.MAIN",
+      "extras": { "GAMEPATH": "{path}" },
+      "platforms": ["nds"]
+    },
+    {
+      "id": "melonds",
+      "name": "melonDS",
+      "storePackage": "me.magnum.melonds",
+      "packages": ["me.magnum.melonds"],
+      "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
+      "action": "android.intent.action.MAIN",
+      "extras": { "uri": "{uri}" },
+      "platforms": ["nds"]
+    },
+    {
+      "id": "azahar",
+      "name": "Azahar / Lime3DS",
+      "storePackage": null,
+      "packages": ["org.azahar_emu.azahar", "io.github.lime3ds.android"],
+      "activity": "org.citra.citra_emu.activities.EmulationActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["3ds"]
+    },
+    {
+      "id": "eden",
+      "name": "Eden",
+      "storePackage": null,
+      "packages": ["dev.eden.eden_emulator"],
+      "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["switch"]
+    },
+    {
+      "id": "citron",
+      "name": "Citron",
+      "storePackage": null,
+      "packages": ["org.citron.citron_emu"],
+      "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["switch"]
+    },
+    {
+      "id": "mupen64plus",
+      "name": "Mupen64Plus FZ",
+      "storePackage": "org.mupen64plusae.v3.fzurita",
+      "packages": ["org.mupen64plusae.v3.fzurita.pro", "org.mupen64plusae.v3.fzurita"],
+      "activity": "paulscode.android.mupen64plusae.SplashActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["n64"]
+    },
+    {
+      "id": "retroarch",
+      "name": "RetroArch",
+      "storePackage": "com.retroarch.aarch64",
+      "packages": ["com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"],
+      "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+      "action": "android.intent.action.MAIN",
+      "extras": {
+        "ROM": "{path}",
+        "LIBRETRO": "/data/data/{package}/cores/{core}",
+        "CONFIGFILE": "/storage/emulated/0/Android/data/{package}/files/retroarch.cfg",
+        "IME": "com.android.inputmethod.latin/.LatinIME",
+        "DATADIR": "/data/data/{package}",
+        "SDCARD": "/storage/emulated/0",
+        "EXTERNAL": "/storage/emulated/0/Android/data/{package}/files"
+      },
+      "cores": {
+        "nes": "fceumm_libretro_android.so",
+        "snes": "snes9x_libretro_android.so",
+        "gb": "gambatte_libretro_android.so",
+        "gbc": "gambatte_libretro_android.so",
+        "gba": "mgba_libretro_android.so",
+        "n64": "mupen64plus_next_gles3_libretro_android.so",
+        "nds": "melonds_libretro_android.so",
+        "genesis": "genesis_plus_gx_libretro_android.so",
+        "psx": "pcsx_rearmed_libretro_android.so",
+        "psp": "ppsspp_libretro_android.so"
+      },
+      "platforms": ["nes", "snes", "gb", "gbc", "gba", "n64", "nds", "genesis", "psx", "psp"]
+    },
+    {
+      "id": "pizzaboy_gba",
+      "name": "Pizza Boy GBA",
+      "storePackage": "it.dbtecno.pizzaboygba",
+      "packages": ["it.dbtecno.pizzaboygbapro", "it.dbtecno.pizzaboygba"],
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["gba"]
+    },
+    {
+      "id": "myboy",
+      "name": "My Boy!",
+      "storePackage": "com.fastemulator.gbafree",
+      "packages": ["com.fastemulator.gba", "com.fastemulator.gbafree"],
+      "action": "android.intent.action.VIEW",
+      "data": "{uri}",
+      "platforms": ["gba"]
+    }
+  ]
+}

@@ -8,6 +8,8 @@ data class Game(
     val platformId: String,
     val packageName: String? = null,
     val romUri: String? = null,
+    /** Emulador elegido solo para este juego (si es null se usa el predeterminado del sistema). */
+    val emulatorOverrideId: String? = null,
     val coverUrl: String? = null,
     val heroUrl: String? = null,
     val logoUrl: String? = null,
