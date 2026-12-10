@@ -2,7 +2,6 @@ package dev.nexus.library.navigation
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.platform.LocalContext
-import dev.nexus.library.booster.NowPlaying
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -184,22 +183,19 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
-                val context = LocalContext.current
+                val musicPlaying by viewModel.musicPlaying.collectAsStateWithLifecycle()
                 val musicActions = remember(viewModel) {
                     MusicActions(
                         playPause = viewModel::musicPlayPause,
                         next = viewModel::musicNext,
                         previous = viewModel::musicPrevious,
-                        hasAccess = viewModel::musicHasAccess,
-                        requestAccess = { runCatching { context.startActivity(viewModel.musicAccessIntent()) } },
                     )
                 }
                 TopBar(
                     tabs,
                     currentTab,
                     onSelect = { goTo(tabs[it].route) },
-                    nowPlaying = nowPlaying,
+                    musicPlaying = musicPlaying,
                     musicActions = musicActions,
                     modifier = Modifier.cutoutPadding(),
                 )
@@ -333,7 +329,7 @@ private fun TopBar(
     tabs: List<TopTab>,
     currentTab: Int,
     onSelect: (Int) -> Unit,
-    nowPlaying: NowPlaying?,
+    musicPlaying: Boolean,
     musicActions: MusicActions,
     modifier: Modifier = Modifier,
 ) {
@@ -363,7 +359,7 @@ private fun TopBar(
         if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 4.dp), size = glyph)
         TabStrip(tabs, currentTab, onSelect, compact, Modifier.weight(1f))
         if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 4.dp, end = if (compact) 10.dp else 14.dp), size = glyph)
-        MusicChip(nowPlaying, compact, musicActions)
+        MusicChip(musicPlaying, musicActions)
         Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
         StatusHud(compact)
     }

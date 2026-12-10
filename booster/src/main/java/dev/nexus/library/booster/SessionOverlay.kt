@@ -102,7 +102,7 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                                         else -> music.playPause()
                                     }
                                     // La app de música tarda un instante en cambiar: se vuelve a leer en breve.
-                                    card.postDelayed({ card.setMusic(runCatching { music.nowPlaying() }.getOrNull()) }, 400)
+                                    card.postDelayed({ card.setMusic(music.isPlaying()) }, 400)
                                 }
                                 null -> {
                                     card.mode = OverlayMode.COMPACT
@@ -145,8 +145,8 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
         view?.update(stats, elapsedMs)
     }
 
-    fun updateMusic(nowPlaying: NowPlaying?) {
-        view?.setMusic(nowPlaying)
+    fun updateMusic(playing: Boolean) {
+        view?.setMusic(playing)
     }
 
     fun hide() {
@@ -176,12 +176,12 @@ private class OverlayView(context: Context, private val title: String) : View(co
     private val prevButton = RectF()
     private val playButton = RectF()
     private val nextButton = RectF()
-    private var nowPlaying: NowPlaying? = null
+    private var musicPlaying = false
     private val iconPath = android.graphics.Path()
 
-    fun setMusic(value: NowPlaying?) {
-        if (value?.key == nowPlaying?.key) return
-        nowPlaying = value
+    fun setMusic(playing: Boolean) {
+        if (playing == musicPlaying) return
+        musicPlaying = playing
         invalidate()
     }
     private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -310,18 +310,16 @@ private class OverlayView(context: Context, private val title: String) : View(co
         bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
             if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
 
-        // Música: lo que suena (si hay acceso) y anterior / pausa / siguiente.
+        // Música: anterior / pausa / siguiente de la app que esté sonando.
         y += px(20f)
-        val song = nowPlaying?.let { listOfNotNull(it.title, it.artist).joinToString(" · ") } ?: "Música"
-        val shownSong = TextUtils.ellipsize(song, android.text.TextPaint(muted), w - pad * 2 - px(112f), TextUtils.TruncateAt.END).toString()
-        canvas.drawText("♪ $shownSong", pad, y + px(14f), muted)
+        canvas.drawText(if (musicPlaying) "♪ Sonando" else "♪ Música", pad, y + px(19f), muted)
         val size = px(30f)
         val right = w - pad
         nextButton.set(right - size, y, right, y + size)
         playButton.set(right - size * 2 - px(4f), y, right - size - px(4f), y + size)
         prevButton.set(right - size * 3 - px(8f), y, right - size * 2 - px(8f), y + size)
         mediaButton(canvas, prevButton, 'p')
-        mediaButton(canvas, playButton, if (nowPlaying?.playing == true) 'u' else 'y')
+        mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
         mediaButton(canvas, nextButton, 'n')
         y += size
 

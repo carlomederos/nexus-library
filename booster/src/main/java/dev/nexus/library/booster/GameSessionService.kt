@@ -89,7 +89,7 @@ class GameSessionService : Service() {
 
             val stats = statsReader.read()
             overlay?.update(stats, now - session.startedAt)
-            overlay?.let { o -> o.updateMusic(withContext(Dispatchers.Default) { runCatching { music.nowPlaying() }.getOrNull() }) }
+            overlay?.updateMusic(music.isPlaying())
             if (settings.thermalWarning && stats.thermal.isConcerning && !warned && permissions.canPostNotifications()) {
                 warned = true
                 getSystemService(NotificationManager::class.java).notify(THERMAL_ID, thermalNotification(stats))

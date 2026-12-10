@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,12 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,7 +44,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import dev.nexus.library.booster.NowPlaying
 import dev.nexus.library.core.designsystem.theme.NexusColors
 
 /** Acciones de música que la barra le pide al shell. */
@@ -58,16 +51,14 @@ class MusicActions(
     val playPause: () -> Unit,
     val next: () -> Unit,
     val previous: () -> Unit,
-    val hasAccess: () -> Boolean,
-    val requestAccess: () -> Unit,
 )
 
 /**
- * Música en la barra superior: carátula y botón de pausa de lo que suena en otra app (Spotify, YouTube Music…).
- * Al tocarla se abre un mini reproductor con anterior / pausa / siguiente.
+ * Música en la barra superior: nota y botón de pausa/reproducir de lo que suene en otra app (Spotify,
+ * YouTube Music…). Al tocarla se abre un mini reproductor con anterior / pausa / siguiente.
  */
 @Composable
-internal fun MusicChip(nowPlaying: NowPlaying?, compact: Boolean, actions: MusicActions) {
+internal fun MusicChip(playing: Boolean, actions: MusicActions) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -79,22 +70,10 @@ internal fun MusicChip(nowPlaying: NowPlaying?, compact: Boolean, actions: Music
                 .border(1.dp, if (open) NexusColors.Glow.copy(alpha = 0.6f) else NexusColors.Outline, RoundedCornerShape(50))
                 .focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, indication = null) { open = !open }
-                .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            Artwork(nowPlaying, 30.dp)
-            if (nowPlaying != null && !compact) {
-                Text(
-                    nowPlaying.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NexusColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 130.dp),
-                )
-            }
-            if (nowPlaying != null) {
-                MediaIcon(if (nowPlaying.playing) MediaKind.Pause else MediaKind.Play, NexusColors.TextPrimary, 14.dp)
-            }
+            NoteBadge(playing, 30.dp)
+            MediaIcon(if (playing) MediaKind.Pause else MediaKind.Play, NexusColors.TextPrimary, 14.dp)
         }
         if (open) {
             val gap = with(LocalDensity.current) { 52.dp.roundToPx() }
@@ -109,7 +88,7 @@ internal fun MusicChip(nowPlaying: NowPlaying?, compact: Boolean, actions: Music
                     visibleState = appear,
                     enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.92f, transformOrigin = TransformOrigin(1f, 0f)),
                 ) {
-                    MusicPanel(nowPlaying, actions)
+                    MusicPanel(playing, actions)
                 }
             }
         }
@@ -117,30 +96,26 @@ internal fun MusicChip(nowPlaying: NowPlaying?, compact: Boolean, actions: Music
 }
 
 @Composable
-private fun MusicPanel(nowPlaying: NowPlaying?, actions: MusicActions) {
-    val hasAccess = remember { actions.hasAccess() }
+private fun MusicPanel(playing: Boolean, actions: MusicActions) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
-            .width(320.dp)
+            .width(300.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(NexusColors.Surface.copy(alpha = 0.97f))
             .border(1.dp, NexusColors.Outline, RoundedCornerShape(18.dp))
             .padding(18.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(nowPlaying, 64.dp)
+            NoteBadge(playing, 56.dp)
             Column(Modifier.weight(1f)) {
                 Text(
-                    nowPlaying?.title ?: "Música",
+                    if (playing) "Sonando" else "Música en pausa",
                     style = MaterialTheme.typography.titleMedium,
                     color = NexusColors.TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    nowPlaying?.let { listOfNotNull(it.artist, it.appLabel).joinToString(" · ") }
-                        ?: "Controla lo que suena en Spotify, YouTube Music y otras apps.",
+                    "Controla Spotify, YouTube Music y otras apps. Select del mando: pausa.",
                     style = MaterialTheme.typography.bodySmall,
                     color = NexusColors.TextSecondary,
                     maxLines = 2,
@@ -150,17 +125,8 @@ private fun MusicPanel(nowPlaying: NowPlaying?, actions: MusicActions) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             RoundControl(MediaKind.Previous, primary = false, onClick = actions.previous)
-            RoundControl(if (nowPlaying?.playing == true) MediaKind.Pause else MediaKind.Play, primary = true, onClick = actions.playPause)
+            RoundControl(if (playing) MediaKind.Pause else MediaKind.Play, primary = true, onClick = actions.playPause)
             RoundControl(MediaKind.Next, primary = false, onClick = actions.next)
-        }
-        if (!hasAccess) {
-            Text(
-                "Los botones ya funcionan. Para ver qué canción suena, permite a Nexus el “Acceso a notificaciones” " +
-                    "(solo lee la música, nada más).",
-                style = MaterialTheme.typography.bodySmall,
-                color = NexusColors.TextMuted,
-            )
-            TextButton(onClick = actions.requestAccess) { Text("Permitir acceso", color = NexusColors.Glow) }
         }
     }
 }
@@ -183,23 +149,21 @@ private fun RoundControl(kind: MediaKind, primary: Boolean, onClick: () -> Unit)
     }
 }
 
+/** Nota musical sobre degradado; brilla (verde) mientras suena algo. */
 @Composable
-private fun Artwork(nowPlaying: NowPlaying?, size: Dp) {
-    val shape = if (size > 40.dp) RoundedCornerShape(12.dp) else CircleShape
-    val art = nowPlaying?.art
-    val image = remember(art) { art?.asImageBitmap() }
+private fun NoteBadge(playing: Boolean, size: Dp) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(NexusColors.Accent, NexusColors.GlowCyan))),
+            .clip(if (size > 40.dp) RoundedCornerShape(14.dp) else CircleShape)
+            .background(
+                Brush.linearGradient(
+                    if (playing) listOf(NexusColors.Glow, NexusColors.GlowCyan) else listOf(NexusColors.Accent, NexusColors.SurfaceHigh),
+                ),
+            ),
     ) {
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
-        } else {
-            Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
-        }
+        Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
     }
 }
 

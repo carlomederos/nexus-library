@@ -30,7 +30,10 @@ No se envían identificadores del teléfono, tu lista de apps, tus ROMs ni tus e
 
 ## Permisos especiales
 
-Todos son opcionales y se conceden a mano (desde la pantalla Booster o el reproductor de música):
+Los controles de música no piden permisos: envían las mismas teclas multimedia que unos audífonos.
+
+
+Todos son opcionales y se conceden a mano desde la pantalla Booster:
 
 - **No molestar**: silenciar notificaciones mientras juegas.
 - **Modificar ajustes del sistema**: pantalla encendida, brillo fijo y pantalla en horizontal durante la partida.
@@ -38,9 +41,6 @@ Todos son opcionales y se conceden a mano (desde la pantalla Booster o el reprod
 - **Acceso a uso de apps**: detectar el fin de la partida.
 - **Mostrar sobre otras apps**: la burbuja de rendimiento.
 - **Notificaciones**: la notificación de sesión y el aviso de temperatura.
-- **Acceso a notificaciones**: solo para mostrar qué canción suena en otra app (título, artista y carátula) en el
-  reproductor de Nexus. No lee, guarda ni envía tus notificaciones. Sin este permiso los botones de música
-  (pausar, siguiente, anterior) funcionan igual.
 
 ## Copias de seguridad
 
