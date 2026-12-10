@@ -86,7 +86,13 @@ class EmulatorsViewModel @Inject constructor(
     }
 
     /** Intent para instalar el emulador, o null si no está en la tienda (se instala desde su web). */
-    fun installIntent(option: EmulatorOption): Intent? = option.template.storePackage?.let(launcher::storeIntent)
+    fun installIntent(option: EmulatorOption): Intent? =
+        option.template.storePackage?.let(launcher::storeIntent)
+            ?: option.template.website?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
+    /** RetroArch de Play Store: avisar que no abrirá juegos desde Nexus. */
+    fun isPlayStoreRetroArch(option: EmulatorOption?): Boolean =
+        option?.template?.id == "retroarch" && option.installedPackage?.let(registry::isFromPlayStore) == true
 
     private suspend fun report(r: RomScanResult) {
         // Juegos nuevos: buscar ya su carátula y descripción.

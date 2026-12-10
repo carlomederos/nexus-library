@@ -96,6 +96,10 @@ class GameDetailViewModel @Inject constructor(
         _messages.send("Todos los juegos de ${Platform.byId(it.platformId)?.shortName ?: it.platformId} se abrirán con él")
     }
 
+    /** RetroArch de Play Store: no puede abrir ROMs lanzado desde otra app. */
+    fun isPlayStoreRetroArch(option: EmulatorOption?): Boolean =
+        option?.template?.id == "retroarch" && option.installedPackage?.let(registry::isFromPlayStore) == true
+
     /** Jugar solo esta vez con otro emulador o app. */
     fun playWith(emulatorId: String) = withGame {
         launcher.launch(it, emulatorId).userMessage()?.let { msg -> _messages.send(msg) }

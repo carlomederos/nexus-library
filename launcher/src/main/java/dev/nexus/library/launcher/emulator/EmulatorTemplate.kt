@@ -17,6 +17,8 @@ data class EmulatorTemplate(
     val packages: List<String>,
     /** Paquete a abrir en Google Play; null si se instala desde la web del emulador. */
     val storePackage: String? = null,
+    /** Página de descarga oficial cuando no conviene (o no se puede) instalar desde Play Store. */
+    val website: String? = null,
     val activity: String? = null,
     val action: String = "android.intent.action.VIEW",
     val data: String? = null,

@@ -105,7 +105,7 @@
     {
       "id": "retroarch",
       "name": "RetroArch",
-      "storePackage": "com.retroarch.aarch64",
+      "website": "https://www.retroarch.com/?page=platforms",
       "packages": ["com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"],
       "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
       "action": "android.intent.action.MAIN",

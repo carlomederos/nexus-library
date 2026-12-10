@@ -120,6 +120,20 @@ class EmulatorRegistry @Inject constructor(
             .toList()
     }
 
+    /**
+     * true si la app se instaló desde Play Store. Importa para RetroArch: esa versión no puede leer ROMs
+     * cuando la abre otra app (pantalla negra); la de su web sí.
+     */
+    fun isFromPlayStore(pkg: String): Boolean = runCatching {
+        val pm = context.packageManager
+        val installer = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            pm.getInstallSourceInfo(pkg).installingPackageName
+        } else {
+            @Suppress("DEPRECATION") pm.getInstallerPackageName(pkg)
+        }
+        installer == "com.android.vending"
+    }.getOrDefault(false)
+
     private fun labelOf(pkg: String): String = runCatching {
         val pm = context.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()

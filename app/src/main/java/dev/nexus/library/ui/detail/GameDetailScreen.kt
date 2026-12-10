@@ -1,5 +1,8 @@
 package dev.nexus.library.ui.detail
 
+import dev.nexus.library.ui.emulators.PLAY_STORE_RETROARCH_WARNING
+import dev.nexus.library.ui.emulators.GuideDialog
+import dev.nexus.library.ui.emulators.EmulatorGuides
 import androidx.compose.ui.window.DialogProperties
 import dev.nexus.library.launcher.emulator.EmulatorOption
 import dev.nexus.library.launcher.emulator.InstalledApp
@@ -241,6 +244,8 @@ private fun Info(game: Game, viewModel: GameDetailViewModel, short: Boolean, mod
                 onChooseForGame = viewModel::chooseEmulator,
                 onChooseForSystem = viewModel::chooseEmulatorForSystem,
                 onPlayOnce = viewModel::playWith,
+                playStoreRetroArch = viewModel.isPlayStoreRetroArch(it.current),
+                platformId = game.platformId,
             )
         }
 
@@ -321,8 +326,25 @@ private fun EmulatorPicker(
     onChooseForGame: (String?) -> Unit,
     onChooseForSystem: (String) -> Unit,
     onPlayOnce: (String) -> Unit,
+    playStoreRetroArch: Boolean,
+    platformId: String,
 ) {
     var open by remember { mutableStateOf(false) }
+    var guideOpen by remember { mutableStateOf(false) }
+    if (guideOpen) {
+        GuideDialog(
+            guides = EmulatorGuides.forEmulator(choice.current?.template?.id.orEmpty(), platformId),
+            warning = if (playStoreRetroArch) PLAY_STORE_RETROARCH_WARNING else null,
+            onDismiss = { guideOpen = false },
+        )
+    }
+    if (playStoreRetroArch) {
+        Text(
+            "⚠ Tu RetroArch es de Play Store y no podrá abrir el juego desde Nexus. Toca “Cómo configurarlo”.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = NexusColors.Warning,
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             choice.current?.let { "Se abre con: ${it.displayName}" + if (choice.isOverride) " (solo este juego)" else "" }
@@ -331,6 +353,7 @@ private fun EmulatorPicker(
             color = if (choice.current == null) NexusColors.Warning else NexusColors.Glow,
         )
         NexusButton("Cambiar emulador", onClick = { open = true }, leading = "⇄")
+        if (choice.current != null) NexusButton("Cómo configurarlo", onClick = { guideOpen = true }, leading = "?")
     }
     if (open) {
         EmulatorDialog(choice, loadOtherApps, onChooseForGame, onChooseForSystem, onPlayOnce, onDismiss = { open = false })

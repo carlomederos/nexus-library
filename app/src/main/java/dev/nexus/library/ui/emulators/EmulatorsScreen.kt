@@ -121,6 +121,7 @@ fun EmulatorsScreen(onBack: () -> Unit, viewModel: EmulatorsViewModel = hiltView
             SystemCard(
                 row = row,
                 onSelect = { viewModel.setDefault(row.platform.id, it) },
+                playStoreRetroArch = viewModel.isPlayStoreRetroArch(row.selected),
                 onInstall = { option ->
                     val intent = viewModel.installIntent(option)
                     if (intent != null) {
@@ -163,8 +164,21 @@ private fun FolderRow(folder: RomFolder, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun SystemCard(row: SystemRow, onSelect: (String) -> Unit, onInstall: (dev.nexus.library.launcher.emulator.EmulatorOption) -> Unit) {
+private fun SystemCard(
+    row: SystemRow,
+    onSelect: (String) -> Unit,
+    playStoreRetroArch: Boolean,
+    onInstall: (dev.nexus.library.launcher.emulator.EmulatorOption) -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
+    var guideOpen by remember { mutableStateOf(false) }
+    if (guideOpen) {
+        GuideDialog(
+            guides = EmulatorGuides.forEmulator(row.selected?.template?.id ?: row.options.firstOrNull()?.template?.id.orEmpty(), row.platform.id),
+            warning = if (playStoreRetroArch) PLAY_STORE_RETROARCH_WARNING else null,
+            onDismiss = { guideOpen = false },
+        )
+    }
     val installed = row.options.filter { it.isInstalled }
     Row(
         Modifier
@@ -182,11 +196,16 @@ private fun SystemCard(row: SystemRow, onSelect: (String) -> Unit, onInstall: (d
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextMuted,
             )
+            if (playStoreRetroArch) {
+                Text("⚠ RetroArch de Play Store: no abrirá juegos. Toca “Guía”.", style = MaterialTheme.typography.bodySmall, color = NexusColors.Warning)
+            }
         }
+        TextButton(onClick = { guideOpen = true }) { Text("Guía", color = NexusColors.GlowCyan) }
         if (installed.isEmpty()) {
             val suggestion = row.options.firstOrNull()
             if (suggestion != null) {
-                OutlinedButton(shape = NexusCutShape, onClick = { onInstall(suggestion) }, enabled = suggestion.template.storePackage != null) {
+                val canInstall = suggestion.template.storePackage != null || suggestion.template.website != null
+                OutlinedButton(shape = NexusCutShape, onClick = { onInstall(suggestion) }, enabled = canInstall) {
                     Text(
                         if (suggestion.template.storePackage != null) "Instalar ${suggestion.template.name}"
                         else "${suggestion.template.name} (desde su web)",

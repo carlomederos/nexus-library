@@ -22,7 +22,8 @@ import kotlin.math.abs
 
 /**
  * Burbuja flotante durante la partida. Compacta: punto de temperatura, tiempo jugado y batería.
- * Al tocarla se despliega una tarjeta con el juego, la hora y barras de batería, temperatura y RAM.
+ * Al tocarla se despliega una tarjeta con el juego, la hora, barras de batería, temperatura y RAM, y los
+ * botones “Ocultar” (queda como una pestañita en el borde) y “Nexus” (volver a la biblioteca).
  * Se arrastra a cualquier lado y al soltarla se pega al borde más cercano. Solo con permiso de overlay.
  */
 class SessionOverlay(private val context: Context, private val gameTitle: String) {
@@ -51,6 +52,14 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
         var startX = 0
         var startY = 0
         var dragging = false
+        fun dock() {
+            card.mode = OverlayMode.DOCKED
+            val screen = context.resources.displayMetrics.widthPixels
+            card.post {
+                params.x = if (params.x + card.width / 2 < screen / 2) 0 else screen - card.width
+                runCatching { wm.updateViewLayout(card, params) }
+            }
+        }
         card.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -67,8 +76,30 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                    if (dragging) snapToEdge(v, params) else if (e.action == MotionEvent.ACTION_UP) {
-                        card.expanded = !card.expanded
+                    if (dragging) {
+                        if (card.mode == OverlayMode.DOCKED) dock() else snapToEdge(v, params)
+                    } else if (e.action == MotionEvent.ACTION_UP) {
+                        when (card.mode) {
+                            OverlayMode.DOCKED -> {
+                                card.mode = OverlayMode.COMPACT
+                                card.post { snapToEdge(card, params) }
+                            }
+                            OverlayMode.COMPACT -> {
+                                card.mode = OverlayMode.EXPANDED
+                                card.post { snapToEdge(card, params) }
+                            }
+                            OverlayMode.EXPANDED -> when (card.actionAt(e.x, e.y)) {
+                                OverlayAction.HIDE -> dock()
+                                OverlayAction.HOME -> {
+                                    card.mode = OverlayMode.COMPACT
+                                    goHome()
+                                }
+                                null -> {
+                                    card.mode = OverlayMode.COMPACT
+                                    card.post { snapToEdge(card, params) }
+                                }
+                            }
+                        }
                         v.performClick()
                     }
                 }
@@ -76,6 +107,13 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
             true
         }
         runCatching { wm.addView(card, params) }.onSuccess { view = card }
+    }
+
+    /** Vuelve a Nexus; el juego queda en segundo plano y la sesión se cierra al llegar (como al salir del juego). */
+    private fun goHome() {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        runCatching { context.startActivity(intent) }
     }
 
     /** Al soltarla, se desliza hasta el borde izquierdo o derecho para no tapar el centro del juego. */
@@ -104,16 +142,33 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
 }
 
 /** Vista dibujada a mano (sin Compose: vive en una ventana del sistema fuera de la actividad). */
+private enum class OverlayMode { COMPACT, EXPANDED, DOCKED }
+
+private enum class OverlayAction { HIDE, HOME }
+
 private class OverlayView(context: Context, private val title: String) : View(context) {
     private val d = resources.displayMetrics.density
     private fun px(v: Float) = v * d
 
-    var expanded = false
+    var mode = OverlayMode.COMPACT
         set(value) {
             field = value
             requestLayout()
             invalidate()
         }
+    private val expanded get() = mode == OverlayMode.EXPANDED
+    private val hideButton = RectF()
+    private val homeButton = RectF()
+    private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val darkText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF07080C.toInt(); textSize = 12f * resources.displayMetrics.density; typeface = Typeface.DEFAULT_BOLD
+    }
+
+    fun actionAt(x: Float, y: Float): OverlayAction? = when {
+        hideButton.contains(x, y) -> OverlayAction.HIDE
+        homeButton.contains(x, y) -> OverlayAction.HOME
+        else -> null
+    }
 
     private var stats: DeviceStats? = null
     private var elapsed = 0L
@@ -136,8 +191,11 @@ private class OverlayView(context: Context, private val title: String) : View(co
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (expanded) setMeasuredDimension(px(220f).toInt(), px(150f).toInt())
-        else setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
+        when (mode) {
+            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(196f).toInt())
+            OverlayMode.DOCKED -> setMeasuredDimension(px(16f).toInt(), px(56f).toInt())
+            OverlayMode.COMPACT -> setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
+        }
     }
 
     private fun compactWidth(): Float {
@@ -156,6 +214,10 @@ private class OverlayView(context: Context, private val title: String) : View(co
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
+        if (mode == OverlayMode.DOCKED) {
+            drawDocked(canvas, w, h)
+            return
+        }
         val radius = if (expanded) px(16f) else h / 2
         rect.set(0f, 0f, w, h)
         canvas.drawRoundRect(rect, radius, radius, bg)
@@ -163,6 +225,16 @@ private class OverlayView(context: Context, private val title: String) : View(co
         rect.inset(border.strokeWidth / 2, border.strokeWidth / 2)
         canvas.drawRoundRect(rect, radius, radius, border)
         if (expanded) drawExpanded(canvas, w) else drawCompact(canvas, h)
+    }
+
+    /** Pestañita en el borde: color según la temperatura; tocarla vuelve a mostrar la burbuja. */
+    private fun drawDocked(canvas: Canvas, w: Float, h: Float) {
+        rect.set(0f, 0f, w, h)
+        canvas.drawRoundRect(rect, px(8f), px(8f), bg)
+        fill.shader = null
+        fill.color = accent()
+        rect.set(w / 2 - px(2f), px(12f), w / 2 + px(2f), h - px(12f))
+        canvas.drawRoundRect(rect, px(2f), px(2f), fill)
     }
 
     private fun drawCompact(canvas: Canvas, h: Float) {
@@ -209,6 +281,23 @@ private class OverlayView(context: Context, private val title: String) : View(co
         val ram = s?.ramPercent
         bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
             if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
+
+        // Botones: medio ocultar la burbuja y volver a Nexus.
+        val top = y + px(18f)
+        val gap = px(8f)
+        val bw = (w - pad * 2 - gap) / 2
+        hideButton.set(pad, top, pad + bw, top + px(30f))
+        homeButton.set(pad + bw + gap, top, w - pad, top + px(30f))
+        button(canvas, hideButton, "◂ Ocultar", primary = false)
+        button(canvas, homeButton, "⌂ Nexus", primary = true)
+    }
+
+    private fun button(canvas: Canvas, r: RectF, label: String, primary: Boolean) {
+        buttonPaint.shader = if (primary) LinearGradient(r.left, 0f, r.right, 0f, GLOW, 0xFF38D9FF.toInt(), Shader.TileMode.CLAMP) else null
+        buttonPaint.color = if (primary) GLOW else 0xFF1C2130.toInt()
+        canvas.drawRoundRect(r, px(9f), px(9f), buttonPaint)
+        val paint = if (primary) darkText else text
+        canvas.drawText(label, r.centerX() - paint.measureText(label) / 2, r.centerY() + paint.textSize / 3, paint)
     }
 
     private fun bar(canvas: Canvas, label: String, value: String, fraction: Float, color: Int, pad: Float, y: Float, w: Float) {
