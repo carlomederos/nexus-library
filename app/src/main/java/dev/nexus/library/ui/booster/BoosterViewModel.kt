@@ -54,13 +54,19 @@ class BoosterViewModel @Inject constructor(
     /** Al volver de una pantalla de permisos del sistema. */
     fun refreshPermissions() {
         _granted.value = BoosterPermission.entries.associateWith(permissions::isGranted)
+        _batteryUnrestricted.value = permissions.isIgnoringBatteryOptimizations()
     }
 
     fun update(transform: (BoosterSettings) -> BoosterSettings) {
         viewModelScope.launch { store.update(transform) }
     }
 
+    private val _batteryUnrestricted = MutableStateFlow(true)
+    val batteryUnrestricted = _batteryUnrestricted.asStateFlow()
+
     fun permissionIntent(permission: BoosterPermission): Intent = permissions.settingsIntent(permission)
+
+    fun batteryIntent(): Intent = permissions.batteryOptimizationIntent()
 
     fun endSession() {
         viewModelScope.launch { sessions.end() }

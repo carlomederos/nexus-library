@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.net.toUri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -45,6 +46,13 @@ class BoosterPermissions @Inject constructor(
         }
         return mode == AppOpsManager.MODE_ALLOWED
     }
+
+    /** Sin optimización de batería, el sistema no cierra el servicio de sesión a mitad de partida. */
+    fun isIgnoringBatteryOptimizations(): Boolean =
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+    /** Lista del sistema donde el usuario puede quitar la optimización (no pide el permiso directo, restringido en Play). */
+    fun batteryOptimizationIntent(): Intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 
     fun canPostNotifications(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

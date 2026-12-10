@@ -54,3 +54,10 @@ de RAM” ni promesas de FPS.
 - **Actividad:** tiempo total, últimos 7 días, juegos más jugados y tiempo por sistema.
 - **Copia de seguridad:** JSON con favoritos, ocultos, tiempo jugado, partidas y emuladores elegidos.
   Al restaurar nunca se reduce el tiempo jugado ni se duplican partidas. No incluye la API key ni las carpetas de ROMs.
+
+## Calidad y publicación
+
+- Tests unitarios: `.\gradlew.bat testDebugUnitTest`.
+- Tests en emulador o teléfono (Room, migraciones y UI): `.\gradlew.bat :core:database:connectedDebugAndroidTest :core:designsystem:connectedDebugAndroidTest`.
+- Release con R8: `.\gradlew.bat assembleRelease` (firma en [docs/PUBLICACION.md](docs/PUBLICACION.md)).
+- Privacidad: [PRIVACY.md](PRIVACY.md).

@@ -14,3 +14,4 @@ build/
 *.jks
 secrets.properties
 /.tmp/
+keystore.properties

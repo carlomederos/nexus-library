@@ -183,6 +183,20 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             }
         }
 
+        Section("Acerca de") {
+            Text(
+                "Nexus Library ${appVersion(context)}",
+                style = MaterialTheme.typography.titleMedium,
+                color = NexusColors.TextPrimary,
+            )
+            Text(
+                "Privacidad: Nexus no tiene cuentas, anuncios ni analíticas, y no envía datos tuyos a ningún servidor. " +
+                    "Tu biblioteca, tiempos y ajustes se quedan en el teléfono. Solo se conecta a internet para buscar " +
+                    "carátulas en SteamGridDB (envía el nombre del juego y tu API key) y para descargarlas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+        }
     }
 }
 
@@ -200,3 +214,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         content()
     }
 }
+
+private fun appVersion(context: android.content.Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()

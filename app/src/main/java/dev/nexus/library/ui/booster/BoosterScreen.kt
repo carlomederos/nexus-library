@@ -44,6 +44,7 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
     val granted by viewModel.granted.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val session by viewModel.activeSession.collectAsStateWithLifecycle()
+    val batteryUnrestricted by viewModel.batteryUnrestricted.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LifecycleResumeEffect(Unit) {
@@ -145,6 +146,21 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
             if (!has(BoosterPermission.USAGE)) {
                 OutlinedButton(onClick = { requestPermission(BoosterPermission.USAGE) }) {
                     Text("Conceder “Acceso a uso”", color = NexusColors.Warning)
+                }
+            }
+        }
+
+        if (settings.enabled && !batteryUnrestricted) {
+            Card {
+                Text("Si tu teléfono cierra Nexus", style = MaterialTheme.typography.titleMedium, color = NexusColors.TextPrimary)
+                Text(
+                    "Algunas marcas (Xiaomi, Samsung, Huawei…) cierran apps en segundo plano para ahorrar batería. " +
+                        "Si el overlay desaparece o la partida no se cuenta, busca Nexus en esta lista y quítale la optimización.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NexusColors.TextSecondary,
+                )
+                OutlinedButton(onClick = { try { context.startActivity(viewModel.batteryIntent()) } catch (_: ActivityNotFoundException) { } }) {
+                    Text("Abrir optimización de batería", color = NexusColors.TextPrimary)
                 }
             }
         }
