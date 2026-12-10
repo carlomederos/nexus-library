@@ -65,6 +65,8 @@ fun GameDetailScreen(
         Backdrop(current)
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide = maxWidth > 640.dp
+            // Teléfono en horizontal: carátula más chica para que JUGAR quepa sin desplazarse.
+            val short = maxHeight < 480.dp
             Column(
                 Modifier
                     .fillMaxSize()
@@ -75,8 +77,11 @@ fun GameDetailScreen(
                     Text("‹  Volver", color = NexusColors.TextSecondary, style = MaterialTheme.typography.titleMedium)
                 }
                 if (wide) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Bottom) {
-                        GameCard(game = current, onClick = viewModel::play, width = 220.dp, showTitle = false)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(if (short) 32.dp else 40.dp),
+                        verticalAlignment = if (short) Alignment.Top else Alignment.Bottom,
+                    ) {
+                        GameCard(game = current, onClick = viewModel::play, width = if (short) 140.dp else 220.dp, showTitle = false)
                         Info(current, viewModel, Modifier.weight(1f))
                     }
                 } else {

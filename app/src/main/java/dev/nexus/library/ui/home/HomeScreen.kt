@@ -13,6 +13,7 @@ import coil3.compose.AsyncImage
 import dev.nexus.library.ui.common.CollectMessages
 import dev.nexus.library.ui.common.formatPlayTime
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,11 +75,14 @@ internal fun HomeContent(
             CircularProgressIndicator(color = NexusColors.Glow)
         }
         HomeUiState.Empty -> EmptyLibrary()
-        is HomeUiState.Ready -> LazyColumn(
+        is HomeUiState.Ready -> BoxWithConstraints {
+          // Teléfono en horizontal (poca altura): portada compacta para que se vean las carátulas debajo.
+          val compact = maxHeight < 480.dp
+          LazyColumn(
             contentPadding = PaddingValues(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
-        ) {
-            item { Hero(state.hero, onPlay = { onPlay(state.hero) }, onDetails = { onGameClick(state.hero) }) }
+            verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 28.dp),
+          ) {
+            item { Hero(state.hero, compact, onPlay = { onPlay(state.hero) }, onDetails = { onGameClick(state.hero) }) }
             items(state.shelves, key = { it.title }) { shelf ->
                 Shelf(
                     title = shelf.title,
@@ -87,13 +91,15 @@ internal fun HomeContent(
                     onGameFocused = { game -> onAccentChange(game.dominantColor?.let(::Color) ?: NexusColors.Accent) },
                 )
             }
+          }
         }
     }
 }
 
 @Composable
-private fun Hero(game: Game, onPlay: () -> Unit, onDetails: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(260.dp)) {
+private fun Hero(game: Game, compact: Boolean, onPlay: () -> Unit, onDetails: () -> Unit) {
+    val buttonPadding = if (compact) 10.dp else 14.dp
+    Box(Modifier.fillMaxWidth().height(if (compact) 170.dp else 260.dp)) {
         if (game.heroUrl != null) {
             AsyncImage(
                 model = game.heroUrl,
@@ -118,37 +124,39 @@ private fun Hero(game: Game, onPlay: () -> Unit, onDetails: () -> Unit) {
             )
         }
         Column(
-            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 40.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 40.dp, vertical = if (compact) 8.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
-            PlatformBadge(Platform.byId(game.platformId)?.name ?: game.platformId)
+            if (!compact) PlatformBadge(Platform.byId(game.platformId)?.name ?: game.platformId)
             if (game.logoUrl != null) {
                 AsyncImage(
                     model = game.logoUrl,
                     contentDescription = game.title,
-                    modifier = Modifier.height(72.dp).widthIn(max = 320.dp),
+                    modifier = Modifier.height(if (compact) 52.dp else 72.dp).widthIn(max = 320.dp),
                 )
             } else {
                 Text(
                     game.title,
-                    style = MaterialTheme.typography.displayMedium,
+                    style = if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
                     color = NexusColors.TextPrimary,
-                    maxLines = 2,
+                    maxLines = if (compact) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            formatPlayTime(game.totalPlayTimeMs)?.let { played ->
-                Text("$played jugadas", style = MaterialTheme.typography.bodyLarge, color = NexusColors.TextSecondary)
+            val played = formatPlayTime(game.totalPlayTimeMs)?.let { "$it jugadas" }
+            val subtitle = if (compact) listOfNotNull(Platform.byId(game.platformId)?.name, played).joinToString(" · ") else played
+            if (!subtitle.isNullOrEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = NexusColors.TextSecondary)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onPlay,
                     colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
-                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = buttonPadding),
                 ) {
                     Text("JUGAR", style = MaterialTheme.typography.labelLarge)
                 }
-                OutlinedButton(onClick = onDetails, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)) {
+                OutlinedButton(onClick = onDetails, contentPadding = PaddingValues(horizontal = 24.dp, vertical = buttonPadding)) {
                     Text("DETALLES", style = MaterialTheme.typography.labelLarge, color = NexusColors.TextPrimary)
                 }
             }
