@@ -23,6 +23,11 @@
         <package android:name="it.dbtecno.pizzaboygba" />
         <package android:name="com.fastemulator.gba" />
         <package android:name="com.fastemulator.gbafree" />
+        <!-- Apps elegidas por el usuario (“Otra app…”): saber si aceptan abrir el archivo de la ROM. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="*/*" />
+        </intent>
         <!-- Para abrir la ficha de un emulador en la tienda. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

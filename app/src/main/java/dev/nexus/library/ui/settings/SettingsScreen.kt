@@ -223,8 +223,9 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
         Section("Carátulas · SteamGridDB") {
             Text(
                 if (hasKey) "✓ API key guardada. Las carátulas se descargan automáticamente."
-                else "Crea una cuenta gratis en steamgriddb.com y copia tu API key desde " +
-                    "Preferencias → API. Pégala aquí para descargar carátulas, banners y logos.",
+                else "Las ROMs ya reciben carátula sin hacer nada (colección libre de libretro). " +
+                    "Para juegos de Android, banners y logos: crea una cuenta gratis en steamgriddb.com, " +
+                    "copia tu API key desde Preferencias → API y pégala aquí.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (hasKey) NexusColors.Glow else NexusColors.TextSecondary,
             )

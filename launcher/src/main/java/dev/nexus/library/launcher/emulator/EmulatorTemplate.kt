@@ -24,6 +24,8 @@ data class EmulatorTemplate(
     val extras: Map<String, String> = emptyMap(),
     /** Solo RetroArch: núcleo por sistema para el marcador {core}. */
     val cores: Map<String, String> = emptyMap(),
+    /** Solo RetroArch: otros núcleos que el usuario puede preferir por sistema (cada uno es una opción aparte). */
+    val altCores: Map<String, List<String>> = emptyMap(),
     val platforms: List<String>,
     val clearTask: Boolean = true,
 ) {

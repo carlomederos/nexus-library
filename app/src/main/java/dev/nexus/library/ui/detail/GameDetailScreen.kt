@@ -1,5 +1,11 @@
 package dev.nexus.library.ui.detail
 
+import dev.nexus.library.launcher.emulator.EmulatorOption
+import dev.nexus.library.launcher.emulator.InstalledApp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
 import android.os.Build
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -24,8 +30,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -229,7 +233,15 @@ private fun Info(game: Game, viewModel: GameDetailViewModel, short: Boolean, mod
         }
 
         val emulator by viewModel.emulator.collectAsStateWithLifecycle()
-        emulator?.let { EmulatorPicker(it, viewModel::chooseEmulator) }
+        emulator?.let {
+            EmulatorPicker(
+                choice = it,
+                loadOtherApps = viewModel::otherApps,
+                onChooseForGame = viewModel::chooseEmulator,
+                onChooseForSystem = viewModel::chooseEmulatorForSystem,
+                onPlayOnce = viewModel::playWith,
+            )
+        }
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -302,37 +314,150 @@ private fun StatTile(label: String, value: String) {
 }
 
 @Composable
-private fun EmulatorPicker(choice: EmulatorChoice, onChoose: (String?) -> Unit) {
+private fun EmulatorPicker(
+    choice: EmulatorChoice,
+    loadOtherApps: suspend () -> List<InstalledApp>,
+    onChooseForGame: (String?) -> Unit,
+    onChooseForSystem: (String) -> Unit,
+    onPlayOnce: (String) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
-    if (choice.current == null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "⚠ No hay emulador instalado para este sistema. Instálalo desde Ajustes → Emuladores y ROMs.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = NexusColors.Warning,
+            choice.current?.let { "Se abre con: ${it.displayName}" + if (choice.isOverride) " (solo este juego)" else "" }
+                ?: "⚠ Elige con qué emulador abrir este juego",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (choice.current == null) NexusColors.Warning else NexusColors.Glow,
         )
-        return
+        NexusButton("Cambiar emulador", onClick = { open = true }, leading = "⇄")
     }
-    Box {
-        TextButton(onClick = { open = true }, enabled = choice.installed.size > 1 || choice.isOverride) {
-            Text(
-                "Se abre con: ${choice.current.template.name}" + if (choice.installed.size > 1 || choice.isOverride) "  ▾" else "",
-                style = MaterialTheme.typography.titleMedium,
-                color = NexusColors.Glow,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            choice.installed.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.template.name) },
-                    onClick = { open = false; onChoose(option.template.id) },
+    if (open) {
+        EmulatorDialog(choice, loadOtherApps, onChooseForGame, onChooseForSystem, onPlayOnce, onDismiss = { open = false })
+    }
+}
+
+/**
+ * Elegir emulador: los compatibles del catálogo y, si alguien prefiere otro, cualquier app instalada.
+ * Se puede guardar para este juego o para todo el sistema, o jugar solo una vez con él.
+ */
+@Composable
+private fun EmulatorDialog(
+    choice: EmulatorChoice,
+    loadOtherApps: suspend () -> List<InstalledApp>,
+    onChooseForGame: (String?) -> Unit,
+    onChooseForSystem: (String) -> Unit,
+    onPlayOnce: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var forSystem by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    var others by remember { mutableStateOf<List<InstalledApp>?>(null) }
+    LaunchedEffect(Unit) { others = loadOtherApps() }
+    val save = { id: String ->
+        if (forSystem) onChooseForSystem(id) else onChooseForGame(id)
+        onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NexusColors.Surface,
+        title = { Text("¿Con qué quieres jugar?", color = NexusColors.TextPrimary) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScopeChip("Solo este juego", selected = !forSystem) { forSystem = false }
+                    ScopeChip("Todos los de ${choice.systemName}", selected = forSystem) { forSystem = true }
+                }
+                if (choice.installed.isNotEmpty()) DialogHeader("Emuladores compatibles")
+                choice.installed.forEach { option ->
+                    EmulatorRow(
+                        name = option.displayName,
+                        detail = if (option.id == choice.current?.id) "En uso" else null,
+                        onUse = { save(option.id) },
+                        onPlayOnce = { onPlayOnce(option.id); onDismiss() },
+                    )
+                }
+                val apps = others
+                val emulatorLike = apps.orEmpty().filter { it.looksLikeEmulator }
+                val rest = apps.orEmpty().filterNot { it.looksLikeEmulator }
+                if (emulatorLike.isNotEmpty()) DialogHeader("Otros emuladores instalados")
+                emulatorLike.forEach { app -> AppRow(app, choice, save, onPlayOnce, onDismiss) }
+                when {
+                    apps == null -> Text("Buscando apps…", color = NexusColors.TextMuted)
+                    rest.isNotEmpty() && !showAll -> TextButton(onClick = { showAll = true }) {
+                        Text("Usar otra app instalada (${rest.size})…", color = NexusColors.Glow)
+                    }
+                    showAll -> {
+                        DialogHeader("Todas las apps")
+                        rest.forEach { app -> AppRow(app, choice, save, onPlayOnce, onDismiss) }
+                    }
+                }
+                Text(
+                    "Con apps que no están en el catálogo, Nexus le pide abrir el archivo; si no lo acepta, se abre la app " +
+                        "para que elijas el juego desde ella.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NexusColors.TextMuted,
                 )
             }
-            if (choice.isOverride) {
-                DropdownMenuItem(
-                    text = { Text("Usar el predeterminado del sistema") },
-                    onClick = { open = false; onChoose(null) },
-                )
-            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar", color = NexusColors.TextPrimary) } },
+        dismissButton = if (choice.isOverride) {
+            { TextButton(onClick = { onChooseForGame(null); onDismiss() }) { Text("Usar el del sistema", color = NexusColors.Glow) } }
+        } else null,
+    )
+}
+
+@Composable
+private fun AppRow(
+    app: InstalledApp,
+    choice: EmulatorChoice,
+    save: (String) -> Unit,
+    onPlayOnce: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val id = EmulatorOption.CUSTOM_PREFIX + app.packageName
+    EmulatorRow(
+        name = app.label,
+        detail = if (id == choice.current?.id) "En uso" else null,
+        onUse = { save(id) },
+        onPlayOnce = { onPlayOnce(id); onDismiss() },
+    )
+}
+
+@Composable
+private fun DialogHeader(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = NexusColors.TextSecondary,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+}
+
+@Composable
+private fun ScopeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = NexusColors.Glow,
+            selectedLabelColor = NexusColors.Void,
+            labelColor = NexusColors.TextPrimary,
+        ),
+    )
+}
+
+@Composable
+private fun EmulatorRow(name: String, detail: String?, onUse: () -> Unit, onPlayOnce: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(name, color = NexusColors.TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            detail?.let { Text(it, color = NexusColors.Glow, style = MaterialTheme.typography.labelSmall) }
         }
+        TextButton(onClick = onUse) { Text("Usar", color = NexusColors.Glow) }
+        TextButton(onClick = onPlayOnce) { Text("▶ Una vez", color = NexusColors.TextSecondary) }
     }
 }

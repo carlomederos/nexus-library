@@ -159,6 +159,8 @@ fun GameCard(
                 },
         ) {
             if (game.coverUrl != null) {
+                // La generada va debajo: si la imagen tarda, falla o no hay red, se sigue viendo el nombre.
+                PlaceholderCover(game, width, titleIsAccessible = false)
                 AsyncImage(
                     model = game.coverUrl,
                     contentDescription = game.title,

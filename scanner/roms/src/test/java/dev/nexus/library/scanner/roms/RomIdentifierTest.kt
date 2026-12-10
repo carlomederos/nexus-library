@@ -67,4 +67,9 @@ class RomIdentifierTest {
         assertEquals(setOf("gba", "gb"), roms.map { it.platformId }.toSet())
         assertEquals(2, roms.size)
     }
+
+    @Test fun cleanTitleDropsPackNumbersAndVersions() {
+        assertEquals("Pokemon Emerald", RomIdentifier.cleanTitle("0123 - Pokemon Emerald v1.1 (U).gba"))
+        assertEquals("007 - Everything or Nothing", RomIdentifier.cleanTitle("007 - Everything or Nothing (USA).gba"))
+    }
 }

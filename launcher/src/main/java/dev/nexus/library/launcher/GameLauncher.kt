@@ -41,10 +41,11 @@ class GameLauncher @Inject constructor(
     private val prefs: UserPreferences,
     private val sessions: GameSessionManager,
 ) {
-    suspend fun launch(game: Game): LaunchResult {
+    /** [emulatorId]: jugar esta vez con otro emulador (del catálogo o “app:paquete”) sin cambiar el guardado. */
+    suspend fun launch(game: Game, emulatorId: String? = null): LaunchResult {
         val result = when (game.type) {
             GameType.NATIVE -> launchNative(game)
-            GameType.ROM -> launchRom(game)
+            GameType.ROM -> launchRom(game, emulatorId?.let { registry.resolveInstalled(it, game.platformId) })
         }
         if (result == LaunchResult.Launched) repository.markPlayed(game.id)
         return result
@@ -52,10 +53,9 @@ class GameLauncher @Inject constructor(
 
     /** Emulador que se usará para un juego: el elegido para el juego, el del sistema o el primero instalado. */
     suspend fun resolveEmulator(game: Game): EmulatorOption? {
-        val options = registry.optionsFor(game.platformId)
         val preferredIds = listOfNotNull(game.emulatorOverrideId, prefs.defaultEmulatorFor(game.platformId))
-        return preferredIds.firstNotNullOfOrNull { id -> options.firstOrNull { it.template.id == id && it.isInstalled } }
-            ?: options.firstOrNull { it.isInstalled }
+        return preferredIds.firstNotNullOfOrNull { id -> registry.resolveInstalled(id, game.platformId) }
+            ?: registry.optionsFor(game.platformId).firstOrNull { it.isInstalled }
     }
 
     private suspend fun launchNative(game: Game): LaunchResult {
@@ -66,19 +66,20 @@ class GameLauncher @Inject constructor(
         return start(intent)?.also { sessions.cancel() } ?: LaunchResult.Launched
     }
 
-    private suspend fun launchRom(game: Game): LaunchResult {
+    private suspend fun launchRom(game: Game, chosen: EmulatorOption? = null): LaunchResult {
         val romUri = game.romUri?.let(Uri::parse) ?: return LaunchResult.NotInstalled
-        val emulator = resolveEmulator(game) ?: return LaunchResult.NoEmulator(
+        val emulator = chosen ?: resolveEmulator(game) ?: return LaunchResult.NoEmulator(
             platformName = Platform.byId(game.platformId)?.name ?: game.platformId,
             suggestion = registry.optionsFor(game.platformId).firstOrNull()?.template,
         )
         val template = emulator.template
         val pkg = emulator.installedPackage!!
+        if (emulator.isCustomApp) return launchWithApp(game, pkg, romUri)
         val values = LaunchValues(
             uri = romUri.toString(),
             path = realPath(romUri),
             packageName = pkg,
-            core = template.cores[game.platformId],
+            core = emulator.core ?: template.cores[game.platformId],
         )
         if (template.needsRealPath && values.path == null) return LaunchResult.NeedsRealPath(template.name)
 
@@ -100,6 +101,26 @@ class GameLauncher @Inject constructor(
         }
         sessions.cancel()
         return failure
+    }
+
+    /**
+     * App elegida por el usuario que no está en el catálogo: se le pide abrir el archivo como lo haría
+     * “Abrir con…”. Si no acepta archivos, al menos se abre la app para elegir el juego desde ella.
+     */
+    private suspend fun launchWithApp(game: Game, pkg: String, romUri: Uri): LaunchResult {
+        val type = context.contentResolver.getType(romUri)
+        val attempts = listOfNotNull(
+            type?.let { Intent(Intent.ACTION_VIEW).setDataAndType(romUri, it) },
+            Intent(Intent.ACTION_VIEW).setDataAndType(romUri, "application/octet-stream"),
+            Intent(Intent.ACTION_VIEW).setDataAndType(romUri, "*/*"),
+            Intent(Intent.ACTION_VIEW, romUri),
+        ).map { it.setPackage(pkg).also { i -> grantRead(i, romUri) } }
+        val intent = attempts.firstOrNull { it.resolveActivity(context.packageManager) != null }
+            ?: context.packageManager.getLaunchIntentForPackage(pkg)
+            ?: return LaunchResult.NotInstalled
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        sessions.start(game, pkg)
+        return start(intent)?.also { sessions.cancel() } ?: LaunchResult.Launched
     }
 
     private fun buildIntent(template: EmulatorTemplate, values: LaunchValues, romUri: Uri): Intent? {

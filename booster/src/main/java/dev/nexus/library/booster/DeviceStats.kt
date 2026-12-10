@@ -21,6 +21,8 @@ data class DeviceStats(
     val batteryTempC: Float?,
     val charging: Boolean,
     val thermal: ThermalLevel,
+    /** RAM del teléfono en uso (0–100). */
+    val ramPercent: Int? = null,
 )
 
 /** Batería, temperatura y estado térmico (sin permisos especiales). */
@@ -28,6 +30,12 @@ data class DeviceStats(
 class DeviceStatsReader @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    private fun ramPercent(): Int? {
+        val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return null
+        val info = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        return if (info.totalMem > 0) ((info.totalMem - info.availMem) * 100 / info.totalMem).toInt() else null
+    }
+
     fun read(): DeviceStats {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -40,6 +48,7 @@ class DeviceStatsReader @Inject constructor(
             batteryTempC = tempC,
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
             thermal = thermalLevel(tempC),
+            ramPercent = ramPercent(),
         )
     }
 

@@ -1,36 +1,40 @@
 package dev.nexus.library.booster
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
-import android.widget.TextView
+import android.view.animation.DecelerateInterpolator
+import java.util.Date
 import kotlin.math.abs
 
-/** Burbuja flotante y arrastrable con batería, temperatura y duración. Solo con permiso de overlay. */
-class SessionOverlay(private val context: Context) {
+/**
+ * Burbuja flotante durante la partida. Compacta: punto de temperatura, tiempo jugado y batería.
+ * Al tocarla se despliega una tarjeta con el juego, la hora y barras de batería, temperatura y RAM.
+ * Se arrastra a cualquier lado y al soltarla se pega al borde más cercano. Solo con permiso de overlay.
+ */
+class SessionOverlay(private val context: Context, private val gameTitle: String) {
     private val wm = context.getSystemService(WindowManager::class.java)
-    private var view: TextView? = null
+    private var view: OverlayView? = null
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
     @SuppressLint("ClickableViewAccessibility")
     fun show() {
         if (view != null) return
-        val background = GradientDrawable().apply {
-            cornerRadius = dp(20).toFloat()
-            setColor(0xCC0B0D13.toInt())
-            setStroke(dp(1), 0x882EE6A6.toInt())
-        }
-        val tv = TextView(context).apply {
-            setTextColor(0xFFF2F4FA.toInt())
-            textSize = 12f
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            this.background = background
-        }
+        val card = OverlayView(context, gameTitle)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -39,45 +43,209 @@ class SessionOverlay(private val context: Context) {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(16)
+            x = dp(12)
             y = dp(48)
         }
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
-        tv.setOnTouchListener { v, e ->
+        var dragging = false
+        card.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y
+                    downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; dragging = false
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX + (e.rawX - downX).toInt()
-                    params.y = startY + (e.rawY - downY).toInt()
-                    runCatching { wm.updateViewLayout(v, params) }
+                    if (abs(e.rawX - downX) > dp(6) || abs(e.rawY - downY) > dp(6)) dragging = true
+                    if (dragging) {
+                        params.x = startX + (e.rawX - downX).toInt()
+                        params.y = startY + (e.rawY - downY).toInt()
+                        runCatching { wm.updateViewLayout(v, params) }
+                    }
                 }
-                MotionEvent.ACTION_UP -> if (abs(e.rawX - downX) < dp(4) && abs(e.rawY - downY) < dp(4)) v.performClick()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                    if (dragging) snapToEdge(v, params) else if (e.action == MotionEvent.ACTION_UP) {
+                        card.expanded = !card.expanded
+                        v.performClick()
+                    }
+                }
             }
             true
         }
-        runCatching { wm.addView(tv, params) }.onSuccess { view = tv }
+        runCatching { wm.addView(card, params) }.onSuccess { view = card }
+    }
+
+    /** Al soltarla, se desliza hasta el borde izquierdo o derecho para no tapar el centro del juego. */
+    private fun snapToEdge(v: View, params: WindowManager.LayoutParams) {
+        val screen = context.resources.displayMetrics.widthPixels
+        val target = if (params.x + v.width / 2 < screen / 2) dp(8) else screen - v.width - dp(8)
+        ValueAnimator.ofInt(params.x, target).apply {
+            duration = 220
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                params.x = it.animatedValue as Int
+                runCatching { wm.updateViewLayout(v, params) }
+            }
+            start()
+        }
     }
 
     fun update(stats: DeviceStats, elapsedMs: Long) {
-        val tv = view ?: return
-        tv.text = SessionRules.overlayText(stats, elapsedMs)
-        (tv.background as? GradientDrawable)?.setStroke(
-            dp(1),
-            when (stats.thermal) {
-                ThermalLevel.NORMAL -> 0x882EE6A6.toInt()
-                ThermalLevel.WARM -> 0xCCFFB547.toInt()
-                ThermalLevel.HOT, ThermalLevel.CRITICAL -> 0xFFFF5A6E.toInt()
-            },
-        )
+        view?.update(stats, elapsedMs)
     }
 
     fun hide() {
         view?.let { runCatching { wm.removeView(it) } }
         view = null
+    }
+}
+
+/** Vista dibujada a mano (sin Compose: vive en una ventana del sistema fuera de la actividad). */
+private class OverlayView(context: Context, private val title: String) : View(context) {
+    private val d = resources.displayMetrics.density
+    private fun px(v: Float) = v * d
+
+    var expanded = false
+        set(value) {
+            field = value
+            requestLayout()
+            invalidate()
+        }
+
+    private var stats: DeviceStats? = null
+    private var elapsed = 0L
+
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE60B0D13.toInt() }
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = px(1.2f) }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEXT; textSize = px(12f); typeface = Typeface.DEFAULT_BOLD }
+    private val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MUTED; textSize = px(10f) }
+    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEXT; textSize = px(13f); typeface = Typeface.DEFAULT_BOLD }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A3042.toInt() }
+    private val rect = RectF()
+
+    fun update(s: DeviceStats, elapsedMs: Long) {
+        val relayout = stats == null
+        stats = s
+        elapsed = elapsedMs
+        if (relayout) requestLayout()
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (expanded) setMeasuredDimension(px(220f).toInt(), px(150f).toInt())
+        else setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
+    }
+
+    private fun compactWidth(): Float {
+        val s = stats
+        var w = px(12f) + px(8f) + px(6f) + text.measureText(SessionRules.formatElapsed(elapsed)) + px(12f)
+        s?.batteryPercent?.let { w += px(10f) + px(18f) + px(4f) + text.measureText("$it%") }
+        return w.coerceAtLeast(px(90f))
+    }
+
+    private fun accent(): Int = when (stats?.thermal) {
+        ThermalLevel.WARM -> WARN
+        ThermalLevel.HOT, ThermalLevel.CRITICAL -> DANGER
+        else -> GLOW
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val radius = if (expanded) px(16f) else h / 2
+        rect.set(0f, 0f, w, h)
+        canvas.drawRoundRect(rect, radius, radius, bg)
+        border.shader = LinearGradient(0f, 0f, w, h, accent(), 0x5538D9FF, Shader.TileMode.CLAMP)
+        rect.inset(border.strokeWidth / 2, border.strokeWidth / 2)
+        canvas.drawRoundRect(rect, radius, radius, border)
+        if (expanded) drawExpanded(canvas, w) else drawCompact(canvas, h)
+    }
+
+    private fun drawCompact(canvas: Canvas, h: Float) {
+        val cy = h / 2
+        var x = px(12f)
+        fill.shader = null
+        fill.color = accent()
+        canvas.drawCircle(x + px(4f), cy, px(4f), fill)
+        x += px(14f)
+        val time = SessionRules.formatElapsed(elapsed)
+        canvas.drawText(time, x, cy + text.textSize / 3, text)
+        x += text.measureText(time)
+        stats?.batteryPercent?.let { level ->
+            x += px(10f)
+            drawBattery(canvas, x, cy, level, stats?.charging == true)
+            x += px(22f)
+            canvas.drawText("$level%", x, cy + text.textSize / 3, text)
+        }
+    }
+
+    private fun drawExpanded(canvas: Canvas, w: Float) {
+        val pad = px(14f)
+        val s = stats
+        val clock = DateFormat.getTimeFormat(context).format(Date())
+        canvas.drawText(clock, w - pad - text.measureText(clock), pad + px(11f), text)
+        val maxTitle = w - pad * 2 - text.measureText(clock) - px(8f)
+        val shown = TextUtils.ellipsize(title, android.text.TextPaint(titlePaint), maxTitle, TextUtils.TruncateAt.END).toString()
+        canvas.drawText(shown, pad, pad + px(11f), titlePaint)
+        canvas.drawText("Jugando · ${SessionRules.formatElapsed(elapsed)}", pad, pad + px(27f), muted)
+
+        var y = pad + px(48f)
+        val batteryColor = when {
+            s?.charging == true -> GLOW
+            (s?.batteryPercent ?: 100) <= 15 -> DANGER
+            else -> TEXT
+        }
+        bar(canvas, "Batería", s?.batteryPercent?.let { "$it%" + if (s.charging) " ⚡" else "" } ?: "—",
+            (s?.batteryPercent ?: 0) / 100f, batteryColor, pad, y, w)
+        y += px(30f)
+        val temp = s?.batteryTempC
+        bar(canvas, "Temperatura", temp?.let { "%.1f °C · %s".format(it, s.thermal.label.lowercase()) } ?: "—",
+            temp?.let { ((it - 20f) / 30f).coerceIn(0f, 1f) } ?: 0f, accent(), pad, y, w)
+        y += px(30f)
+        val ram = s?.ramPercent
+        bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
+            if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
+    }
+
+    private fun bar(canvas: Canvas, label: String, value: String, fraction: Float, color: Int, pad: Float, y: Float, w: Float) {
+        canvas.drawText(label, pad, y, muted)
+        canvas.drawText(value, w - pad - text.measureText(value), y, text)
+        val top = y + px(6f)
+        rect.set(pad, top, w - pad, top + px(5f))
+        canvas.drawRoundRect(rect, px(3f), px(3f), track)
+        rect.right = pad + (w - pad * 2) * fraction.coerceIn(0f, 1f)
+        fill.shader = LinearGradient(rect.left, 0f, rect.right.coerceAtLeast(rect.left + 1), 0f, color and 0x00FFFFFF or 0xAA000000.toInt(), color, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(rect, px(3f), px(3f), fill)
+        fill.shader = null
+    }
+
+    private fun drawBattery(canvas: Canvas, x: Float, cy: Float, level: Int, charging: Boolean) {
+        val bw = px(17f)
+        val bh = px(9f)
+        border.shader = null
+        border.color = MUTED
+        rect.set(x, cy - bh / 2, x + bw, cy + bh / 2)
+        canvas.drawRoundRect(rect, px(2f), px(2f), border)
+        fill.color = when {
+            charging -> GLOW
+            level <= 15 -> DANGER
+            else -> TEXT
+        }
+        rect.set(x + px(2f), cy - bh / 2 + px(2f), x + px(2f) + (bw - px(4f)) * level / 100f, cy + bh / 2 - px(2f))
+        canvas.drawRect(rect, fill)
+        fill.color = MUTED
+        canvas.drawRect(x + bw, cy - px(2f), x + bw + px(2f), cy + px(2f), fill)
+    }
+
+    private companion object {
+        const val TEXT = 0xFFF2F4FA.toInt()
+        const val MUTED = 0xFF9AA3B8.toInt()
+        const val GLOW = 0xFF2EE6A6.toInt()
+        const val WARN = 0xFFFFB547.toInt()
+        const val DANGER = 0xFFFF5A6E.toInt()
     }
 }

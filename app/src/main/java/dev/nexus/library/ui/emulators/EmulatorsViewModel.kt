@@ -58,7 +58,7 @@ class EmulatorsViewModel @Inject constructor(
             folders = folders,
             systems = Platform.EMULATED.map { platform ->
                 val options = registry.optionsFor(platform.id)
-                val chosen = defaults[platform.id]?.let { id -> options.firstOrNull { it.template.id == id && it.isInstalled } }
+                val chosen = defaults[platform.id]?.let { id -> registry.resolveInstalled(id, platform.id) }
                 SystemRow(platform, counts[platform.id] ?: 0, options, chosen ?: options.firstOrNull { it.isInstalled })
             }.sortedWith(compareByDescending<SystemRow> { it.romCount > 0 }),
         )

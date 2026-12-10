@@ -118,6 +118,44 @@
         "SDCARD": "/storage/emulated/0",
         "EXTERNAL": "/storage/emulated/0/Android/data/{package}/files"
       },
+      "altCores": {
+            "nes": [
+                    "nestopia_libretro_android.so",
+                    "mesen_libretro_android.so"
+            ],
+            "snes": [
+                    "snes9x2010_libretro_android.so",
+                    "bsnes_libretro_android.so"
+            ],
+            "gb": [
+                    "sameboy_libretro_android.so",
+                    "mgba_libretro_android.so"
+            ],
+            "gbc": [
+                    "sameboy_libretro_android.so",
+                    "mgba_libretro_android.so"
+            ],
+            "gba": [
+                    "gpsp_libretro_android.so",
+                    "vba_next_libretro_android.so",
+                    "vbam_libretro_android.so"
+            ],
+            "n64": [
+                    "parallel_n64_libretro_android.so",
+                    "mupen64plus_next_libretro_android.so"
+            ],
+            "nds": [
+                    "desmume_libretro_android.so",
+                    "melondsds_libretro_android.so"
+            ],
+            "genesis": [
+                    "picodrive_libretro_android.so"
+            ],
+            "psx": [
+                    "swanstation_libretro_android.so",
+                    "mednafen_psx_libretro_android.so"
+            ]
+        },
       "cores": {
         "nes": "fceumm_libretro_android.so",
         "snes": "snes9x_libretro_android.so",

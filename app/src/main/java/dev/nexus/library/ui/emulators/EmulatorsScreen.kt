@@ -198,17 +198,17 @@ private fun SystemCard(row: SystemRow, onSelect: (String) -> Unit, onInstall: (d
             Box {
                 OutlinedButton(shape = NexusCutShape, onClick = { menuOpen = true }, enabled = installed.size > 1) {
                     Text(
-                        (row.selected?.template?.name ?: "—") + if (installed.size > 1) "  ▾" else "",
+                        (row.selected?.displayName ?: "—") + if (installed.size > 1) "  ▾" else "",
                         color = NexusColors.Glow,
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     installed.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.template.name) },
+                            text = { Text(option.displayName) },
                             onClick = {
                                 menuOpen = false
-                                onSelect(option.template.id)
+                                onSelect(option.id)
                             },
                         )
                     }

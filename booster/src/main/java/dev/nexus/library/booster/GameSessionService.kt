@@ -69,7 +69,7 @@ class GameSessionService : Service() {
         val session = store.currentSession() ?: return stopSelf()
         val settings = store.settings.first()
         if (settings.overlay && permissions.canDrawOverlays()) {
-            overlay = SessionOverlay(this).also { it.show() }
+            overlay = SessionOverlay(this, session.gameTitle).also { it.show() }
         }
         var lastSeenInGame = session.startedAt
         var warned = false

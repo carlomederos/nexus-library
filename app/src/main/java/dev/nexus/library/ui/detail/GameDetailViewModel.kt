@@ -14,6 +14,10 @@ import dev.nexus.library.core.model.GameType
 import dev.nexus.library.launcher.GameLauncher
 import dev.nexus.library.launcher.emulator.EmulatorOption
 import dev.nexus.library.launcher.emulator.EmulatorRegistry
+import dev.nexus.library.launcher.emulator.InstalledApp
+import dev.nexus.library.core.model.Platform
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.nexus.library.navigation.GameDetailRoute
 import dev.nexus.library.ui.common.userMessage
 import dev.nexus.library.work.ArtworkScheduler
@@ -50,6 +54,7 @@ class GameDetailViewModel @Inject constructor(
             installed = registry.optionsFor(g.platformId).filter { it.isInstalled },
             current = launcher.resolveEmulator(g),
             isOverride = g.emulatorOverrideId != null,
+            systemName = Platform.byId(g.platformId)?.shortName ?: g.platformId.uppercase(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -72,16 +77,32 @@ class GameDetailViewModel @Inject constructor(
     fun refreshData() = withGame {
         info.refresh(it.id)
         val hasKey = prefs.currentSteamGridDbApiKey() != null
-        if (hasKey) artwork.refresh(it.id)
+        if (hasKey || it.type == GameType.ROM) artwork.refresh(it.id)
         artworkScheduler.syncSoon()
         _messages.send(
             if (hasKey) "Buscando carátula y descripción…"
+            else if (it.type == GameType.ROM) "Buscando carátula y descripción…"
             else "Buscando descripción… (para carátulas agrega tu API key de SteamGridDB en Ajustes)",
         )
     }
 
     /** null = volver al emulador predeterminado del sistema. */
     fun chooseEmulator(emulatorId: String?) = withGame { repository.setEmulatorOverride(it.id, emulatorId) }
+
+    /** Emulador para todos los juegos del sistema; este juego deja de tener uno propio. */
+    fun chooseEmulatorForSystem(emulatorId: String) = withGame {
+        prefs.setDefaultEmulator(it.platformId, emulatorId)
+        repository.setEmulatorOverride(it.id, null)
+        _messages.send("Todos los juegos de ${Platform.byId(it.platformId)?.shortName ?: it.platformId} se abrirán con él")
+    }
+
+    /** Jugar solo esta vez con otro emulador o app. */
+    fun playWith(emulatorId: String) = withGame {
+        launcher.launch(it, emulatorId).userMessage()?.let { msg -> _messages.send(msg) }
+    }
+
+    /** Otras apps instaladas (las que parecen emuladores primero), para quien usa uno que no está en el catálogo. */
+    suspend fun otherApps(): List<InstalledApp> = withContext(Dispatchers.IO) { registry.installedApps() }
 
     private fun withGame(block: suspend (Game) -> Unit) {
         val current = game.value ?: return
@@ -93,4 +114,5 @@ data class EmulatorChoice(
     val installed: List<EmulatorOption>,
     val current: EmulatorOption?,
     val isOverride: Boolean,
+    val systemName: String,
 )

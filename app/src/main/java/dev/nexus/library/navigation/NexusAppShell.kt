@@ -1,19 +1,15 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import dev.nexus.library.ui.common.CustomBackdrop
 import dev.nexus.library.core.model.BackgroundMode
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.focus.focusProperties
-import android.app.ActivityManager
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
-import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
@@ -42,7 +38,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,14 +52,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,13 +64,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -109,11 +98,7 @@ import dev.nexus.library.ui.home.HomeScreen
 import dev.nexus.library.ui.library.LibraryScreen
 import dev.nexus.library.ui.settings.SettingsScreen
 import dev.nexus.library.ui.stats.StatsScreen
-import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.reflect.KClass
 
 @Serializable data object HomeRoute
@@ -437,132 +422,4 @@ private fun TabItem(label: String, selected: Boolean, onClick: () -> Unit, compa
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = if (compact) 9.dp else 14.dp, vertical = 10.dp),
     )
-}
-
-/** Hora y batería: la app va a pantalla completa, así que las muestra ella misma. */
-/** RAM en uso, temperatura, batería y hora: la app va a pantalla completa, así que los muestra ella. */
-@Composable
-private fun StatusHud(compact: Boolean) {
-    val battery = rememberBattery()
-    val ram = rememberRamUsage()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
-        ram?.let { HudStat("RAM", "$it%", if (it >= 85) NexusColors.Danger else NexusColors.TextSecondary) }
-        battery?.tempC?.let { t ->
-            HudStat("TEMP", "$t°", when {
-                t >= 42 -> NexusColors.Danger
-                t >= 38 -> NexusColors.PadY
-                else -> NexusColors.TextSecondary
-            })
-        }
-        battery?.let { b ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BatteryIcon(b.level, b.charging)
-                if (!compact) Text("${b.level}%", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary)
-            }
-        }
-        Text(
-            rememberClock(),
-            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-            color = NexusColors.TextPrimary,
-            maxLines = 1,
-        )
-    }
-}
-
-/** Dato pequeño de la barra: etiqueta tenue arriba y valor debajo. */
-@Composable
-private fun HudStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
-    }
-}
-
-/** Porcentaje de RAM en uso del teléfono, actualizado cada 5 segundos. */
-@Composable
-private fun rememberRamUsage(): Int? {
-    val context = LocalContext.current
-    var usage by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(context) {
-        val am = context.getSystemService(ActivityManager::class.java) ?: return@LaunchedEffect
-        val info = ActivityManager.MemoryInfo()
-        while (true) {
-            am.getMemoryInfo(info)
-            if (info.totalMem > 0) usage = ((info.totalMem - info.availMem) * 100 / info.totalMem).toInt()
-            delay(5_000)
-        }
-    }
-    return usage
-}
-
-@Composable
-private fun BatteryIcon(level: Int, charging: Boolean) {
-    val fill = when {
-        charging -> NexusColors.Glow
-        level <= 15 -> NexusColors.Danger
-        else -> NexusColors.TextPrimary
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(width = 24.dp, height = 12.dp)
-                .border(1.5.dp, NexusColors.TextSecondary, RoundedCornerShape(3.dp))
-                .padding(2.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(level.coerceIn(0, 100) / 100f)
-                    .background(fill, RoundedCornerShape(1.dp)),
-            )
-        }
-        Box(Modifier.size(width = 2.dp, height = 5.dp).background(NexusColors.TextSecondary))
-    }
-}
-
-@Composable
-private fun rememberClock(): String {
-    val context = LocalContext.current
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(60_000 - now % 60_000)
-        }
-    }
-    val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
-    return remember(now, pattern) { SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)) }
-}
-
-private data class BatteryState(val level: Int, val charging: Boolean, val tempC: Int?)
-
-/** Nivel de batería (0–100), si está cargando y su temperatura; null hasta la primera lectura. */
-@Composable
-private fun rememberBattery(): BatteryState? {
-    val context = LocalContext.current
-    var state by remember { mutableStateOf<BatteryState?>(null) }
-    DisposableEffect(context) {
-        fun read(intent: Intent) {
-            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            if (level >= 0 && scale > 0) {
-                // La temperatura llega en décimas de grado; es la mejor referencia de calor disponible sin root.
-                val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-                state = BatteryState(
-                    level = level * 100 / scale,
-                    charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
-                    tempC = if (temp == Int.MIN_VALUE) null else temp / 10,
-                )
-            }
-        }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) = read(intent)
-        }
-        ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
-        )?.let(::read)
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-    return state
 }

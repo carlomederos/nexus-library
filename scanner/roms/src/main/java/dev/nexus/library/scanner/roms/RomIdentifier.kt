@@ -50,12 +50,16 @@ object RomIdentifier {
     }
 
     private val TAGS = Regex("""\s*[\(\[][^\)\]]*[\)\]]""")
+    private val LIST_NUMBER = Regex("""^\d{4}\s+-\s+""")
+    private val VERSION_SUFFIX = Regex("""\s+[vV]\d+(\.\d+)*$""")
     private val ARTICLE_SUFFIX = Regex("""^(.*), (The|A|An|El|La|Los|Las)\b(.*)$""", RegexOption.IGNORE_CASE)
 
     /** “Legend of Zelda, The - A Link to the Past (USA) [!].sfc” → “The Legend of Zelda - A Link to the Past”. */
     fun cleanTitle(fileName: String): String {
         var title = fileName.substringBeforeLast('.').let { if (it.isEmpty()) fileName else it }
         title = title.replace(TAGS, "").replace('_', ' ').replace(Regex("""\s+"""), " ").trim()
+        // “0123 - Pokemon Emerald v1.1” → “Pokemon Emerald” (numeración de packs y versiones sueltas).
+        title = title.replace(LIST_NUMBER, "").replace(VERSION_SUFFIX, "").trim()
         ARTICLE_SUFFIX.matchEntire(title)?.let { m ->
             title = "${m.groupValues[2]} ${m.groupValues[1]}${m.groupValues[3]}"
         }
