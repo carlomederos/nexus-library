@@ -3,7 +3,9 @@ package dev.nexus.library.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.repository.GameRepository
+import dev.nexus.library.core.model.CoverSize
 import dev.nexus.library.core.model.Game
 import dev.nexus.library.core.model.Platform
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +37,10 @@ data class LibraryUiState(
 )
 
 @HiltViewModel
-class LibraryViewModel @Inject constructor(private val repository: GameRepository) : ViewModel() {
+class LibraryViewModel @Inject constructor(
+    private val repository: GameRepository,
+    private val prefs: UserPreferences,
+) : ViewModel() {
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
@@ -45,6 +50,15 @@ class LibraryViewModel @Inject constructor(private val repository: GameRepositor
 
     val state: StateFlow<LibraryUiState> = combine(repository.observeAllInstalled(), filter, sort, query, ::buildState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    val coverSize: StateFlow<CoverSize> =
+        prefs.coverSize.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoverSize.MEDIUM)
+
+    fun setCoverSize(size: CoverSize) { viewModelScope.launch { prefs.setCoverSize(size) } }
+
+    fun stepCoverSize(bigger: Boolean) {
+        viewModelScope.launch { _messages.send("Carátulas ${prefs.stepCoverSize(bigger).label}") }
+    }
 
     fun setFilter(value: LibraryFilter) { filter.value = value }
     fun setSort(value: LibrarySort) { sort.value = value }

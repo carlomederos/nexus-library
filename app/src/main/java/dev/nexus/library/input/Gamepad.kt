@@ -7,13 +7,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Acciones globales que no son “mover el foco” ni “aceptar”: las reparte el shell. */
-enum class ShellCommand { PREV_TAB, NEXT_TAB, SEARCH, GO_HOME, FAVORITE }
+enum class ShellCommand { PREV_TAB, NEXT_TAB, SEARCH, GO_HOME, FAVORITE, SMALLER_COVERS, BIGGER_COVERS }
 
 val LocalShellCommands = staticCompositionLocalOf<Flow<ShellCommand>> { emptyFlow() }
 
 /**
  * Traducción de botones de mando:
- * A → aceptar (DPAD_CENTER), B → atrás, L1/R1 → pestañas, X → favorito, Y → buscar, START → inicio.
+ * A → aceptar (DPAD_CENTER), B → atrás, L1/R1 → pestañas, L2/R2 → tamaño de carátulas,
+ * X → favorito, Y → buscar, START → inicio.
  * El D-pad y el stick ya mueven el foco de Compose sin ayuda.
  */
 object Gamepad {
@@ -28,6 +29,8 @@ object Gamepad {
         KeyEvent.KEYCODE_BUTTON_B -> Mapping.Back
         KeyEvent.KEYCODE_BUTTON_L1 -> Mapping.Command(ShellCommand.PREV_TAB)
         KeyEvent.KEYCODE_BUTTON_R1 -> Mapping.Command(ShellCommand.NEXT_TAB)
+        KeyEvent.KEYCODE_BUTTON_L2 -> Mapping.Command(ShellCommand.SMALLER_COVERS)
+        KeyEvent.KEYCODE_BUTTON_R2 -> Mapping.Command(ShellCommand.BIGGER_COVERS)
         KeyEvent.KEYCODE_BUTTON_X -> Mapping.Command(ShellCommand.FAVORITE)
         KeyEvent.KEYCODE_BUTTON_Y -> Mapping.Command(ShellCommand.SEARCH)
         KeyEvent.KEYCODE_BUTTON_START -> Mapping.Command(ShellCommand.GO_HOME)

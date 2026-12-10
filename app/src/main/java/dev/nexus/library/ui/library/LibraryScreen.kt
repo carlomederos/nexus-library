@@ -1,5 +1,14 @@
 package dev.nexus.library.ui.library
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.nexus.library.core.model.CoverSize
+import dev.nexus.library.ui.common.OnCoverSizeButtons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,9 +69,20 @@ fun LibraryScreen(
     onAccentChange: (Color) -> Unit = {},
     focusSearch: Boolean = false,
     onSearchFocused: () -> Unit = {},
+    selectPlatform: String? = null,
+    onPlatformSelected: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val coverSize by viewModel.coverSize.collectAsStateWithLifecycle()
+    OnCoverSizeButtons(viewModel::stepCoverSize)
+    // Llegando desde un sistema en Inicio: abrir ya filtrado.
+    LaunchedEffect(selectPlatform) {
+        if (selectPlatform != null) {
+            viewModel.setFilter(LibraryFilter.ByPlatform(selectPlatform))
+            onPlatformSelected()
+        }
+    }
     CollectMessages(viewModel.messages)
     val searchFocus = remember { FocusRequester() }
     // Botón Y del mando: enfocar la búsqueda (tras el primer frame, cuando el campo ya existe).
@@ -107,13 +127,14 @@ fun LibraryScreen(
                     unfocusedContainerColor = NexusColors.Surface.copy(alpha = 0.6f),
                 ),
                 modifier = Modifier
-                    .widthIn(max = 460.dp)
-                    .weight(1f, fill = false)
+                    .width(320.dp)
                     .focusRequester(searchFocus),
             )
             LibrarySort.entries.forEach { sort ->
                 NexusChip(sort.label, state.sort == sort, small = true) { viewModel.setSort(sort) }
             }
+            Spacer(Modifier.weight(1f))
+            CoverSizePicker(coverSize, onSelect = viewModel::setCoverSize)
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 32.dp, vertical = 6.dp),
@@ -144,6 +165,7 @@ fun LibraryScreen(
                 )
             }
         } else {
+            val cardWidth = coverSize.widthDp.dp
             SectionHeader(
                 when (val f = state.filter) {
                     LibraryFilter.All -> "Todos los juegos"
@@ -155,14 +177,15 @@ fun LibraryScreen(
                 modifier = Modifier.padding(start = 32.dp, top = 8.dp),
             )
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(140.dp),
-                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 18.dp, bottom = 72.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
-                verticalArrangement = Arrangement.spacedBy(26.dp),
+                columns = GridCells.Adaptive(cardWidth),
+                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 80.dp),
+                horizontalArrangement = Arrangement.spacedBy(cardWidth * 0.18f),
+                verticalArrangement = Arrangement.spacedBy(cardWidth * 0.22f),
             ) {
                 itemsIndexed(state.games, key = { _, game -> game.id }) { i, game ->
                     GameCard(
                         game = game,
+                        width = cardWidth,
                         onClick = { onOpenGame(game.id) },
                         onFocused = {
                             focusedGame = it
@@ -173,6 +196,49 @@ fun LibraryScreen(
                             .staggeredEntrance(i, playEntrance),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Tres tamaños de carátula: rectángulos de tamaño creciente, como el zoom de una galería. */
+@Composable
+private fun CoverSizePicker(current: CoverSize, onSelect: (CoverSize) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .background(NexusColors.Surface.copy(alpha = 0.7f), NexusCutShape)
+            .border(1.dp, NexusColors.Outline, NexusCutShape)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+    ) {
+        CoverSize.entries.forEach { size ->
+            val interaction = remember { MutableInteractionSource() }
+            val focused by interaction.collectIsFocusedAsState()
+            val selected = size == current
+            val color by animateColorAsState(
+                when {
+                    selected -> NexusColors.Glow
+                    focused -> NexusColors.TextPrimary
+                    else -> NexusColors.TextMuted
+                },
+                label = "sizeColor",
+            )
+            val h = when (size) { CoverSize.SMALL -> 10.dp; CoverSize.MEDIUM -> 14.dp; CoverSize.LARGE -> 18.dp }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .border(if (focused) 2.dp else 0.dp, if (focused) NexusColors.Glow else Color.Transparent, RoundedCornerShape(8.dp))
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(size) }
+                    .semantics { contentDescription = "Carátulas ${size.label}"; this.selected = selected },
+            ) {
+                Box(
+                    Modifier
+                        .size(width = h * 2f / 3f, height = h)
+                        .background(if (selected) color else Color.Transparent, RoundedCornerShape(2.dp))
+                        .border(1.5.dp, color, RoundedCornerShape(2.dp)),
+                )
             }
         }
     }

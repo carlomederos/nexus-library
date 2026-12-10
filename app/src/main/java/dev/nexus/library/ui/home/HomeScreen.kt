@@ -56,6 +56,7 @@ import dev.nexus.library.core.model.Game
 import dev.nexus.library.core.model.GameType
 import dev.nexus.library.core.model.Platform
 import dev.nexus.library.ui.common.CollectMessages
+import dev.nexus.library.ui.common.OnCoverSizeButtons
 import dev.nexus.library.ui.common.OnFavoriteButton
 import dev.nexus.library.ui.common.formatPlayTime
 import dev.nexus.library.ui.common.staggeredEntrance
@@ -64,16 +65,21 @@ import dev.nexus.library.ui.common.staggeredEntrance
 fun HomeScreen(
     onAccentChange: (Color) -> Unit,
     onOpenGame: (String) -> Unit,
+    onOpenSystem: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val coverSize by viewModel.coverSize.collectAsStateWithLifecycle()
     CollectMessages(viewModel.messages)
+    OnCoverSizeButtons(viewModel::stepCoverSize)
     HomeContent(
         state = state,
+        coverWidth = coverSize.widthDp.dp,
         onAccentChange = onAccentChange,
         onGameClick = { onOpenGame(it.id) },
         onPlay = viewModel::play,
         onToggleFavorite = viewModel::toggleFavorite,
+        onOpenSystem = onOpenSystem,
     )
 }
 
@@ -83,7 +89,9 @@ internal fun HomeContent(
     onAccentChange: (Color) -> Unit,
     onGameClick: (Game) -> Unit,
     onPlay: (Game) -> Unit,
+    coverWidth: Dp = 140.dp,
     onToggleFavorite: (Game) -> Unit = {},
+    onOpenSystem: (String) -> Unit = {},
 ) {
     when (state) {
         HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -91,155 +99,71 @@ internal fun HomeContent(
         }
         HomeUiState.Empty -> EmptyLibrary()
         is HomeUiState.Ready -> {
-            // La portada sigue al juego enfocado, como en las consolas.
-            var featuredId by rememberSaveable { mutableStateOf<String?>(null) }
-            val all = remember(state) { state.shelves.flatMap { it.games } }
-            val featured = all.firstOrNull { it.id == featuredId } ?: state.hero
+            // X del mando: favorito del último juego enfocado (en el carrusel o en una fila).
+            var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+            val all = remember(state) { state.featured + state.shelves.flatMap { it.games } }
+            val selected = all.firstOrNull { it.id == selectedId } ?: state.featured.first()
+            OnFavoriteButton { onToggleFavorite(selected) }
+            val select: (Game) -> Unit = { game ->
+                selectedId = game.id
+                onAccentChange(game.dominantColor?.let(::Color) ?: NexusColors.Accent)
+            }
             // Animación de entrada solo la primera vez que se abre Inicio.
             var entered by rememberSaveable { mutableStateOf(false) }
             val playEntrance = !entered
             SideEffect { entered = true }
-            OnFavoriteButton { onToggleFavorite(featured) }
 
             BoxWithConstraints {
-                // Teléfono en horizontal (poca altura): portada compacta para que se vean las carátulas debajo.
+                // Teléfono en horizontal (poca altura): carrusel más bajo para que asome la fila de abajo.
                 val compact = maxHeight < 480.dp
                 LazyColumn(
-                    contentPadding = PaddingValues(bottom = 64.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 20.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 72.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 22.dp else 32.dp),
                 ) {
-                    item {
-                        Hero(
-                            featured,
-                            compact,
-                            onPlay = { onPlay(featured) },
-                            onDetails = { onGameClick(featured) },
+                    item(key = "featured") {
+                        FeaturedCarousel(
+                            games = state.featured,
+                            height = if (compact) 232.dp else 340.dp,
+                            compact = compact,
+                            onOpen = onGameClick,
+                            onPlay = onPlay,
+                            onCurrentChange = select,
                             modifier = Modifier.staggeredEntrance(0, playEntrance),
                         )
                     }
                     itemsIndexed(state.shelves, key = { _, shelf -> shelf.title }) { i, shelf ->
-                        Shelf(
-                            title = shelf.title,
-                            games = shelf.games,
-                            onGameClick = onGameClick,
-                            onGameFocused = { game ->
-                                featuredId = game.id
-                                onAccentChange(game.dominantColor?.let(::Color) ?: NexusColors.Accent)
-                            },
-                            modifier = Modifier.staggeredEntrance(i + 1, playEntrance),
-                        )
+                        val shelfModifier = Modifier.staggeredEntrance(i + 1, playEntrance)
+                        when (shelf.style) {
+                            ShelfStyle.Wide -> WideShelf(
+                                title = shelf.title,
+                                games = shelf.games,
+                                tileWidth = coverWidth * 2f,
+                                onGameClick = onGameClick,
+                                onGameFocused = select,
+                                modifier = shelfModifier,
+                            )
+                            ShelfStyle.Covers -> Shelf(
+                                title = shelf.title,
+                                games = shelf.games,
+                                onGameClick = onGameClick,
+                                onGameFocused = select,
+                                cardWidth = coverWidth,
+                                modifier = shelfModifier,
+                            )
+                        }
+                    }
+                    if (state.systems.size > 1) {
+                        item(key = "systems") {
+                            SystemsRow(
+                                systems = state.systems,
+                                onOpenSystem = onOpenSystem,
+                                modifier = Modifier.staggeredEntrance(state.shelves.size + 1, playEntrance),
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Hero(game: Game, compact: Boolean, onPlay: () -> Unit, onDetails: () -> Unit, modifier: Modifier = Modifier) {
-    val height: Dp = if (compact) 190.dp else 300.dp
-    AnimatedContent(
-        targetState = game,
-        contentKey = { it.id },
-        transitionSpec = {
-            (fadeIn(tween(380)) + slideInHorizontally(tween(380)) { it / 14 }) togetherWith fadeOut(tween(180))
-        },
-        label = "hero",
-        modifier = modifier.fillMaxWidth().height(height),
-    ) { g ->
-        Box(Modifier.fillMaxSize()) {
-            HeroArt(g)
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 40.dp, end = 40.dp, bottom = if (compact) 10.dp else 24.dp)
-                    .widthIn(max = 620.dp),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PlatformBadge(Platform.byId(g.platformId)?.name ?: g.platformId)
-                    g.releaseYear?.let { PlatformBadge(it.toString()) }
-                    formatPlayTime(g.totalPlayTimeMs)?.let {
-                        Text("$it jugadas", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary)
-                    }
-                }
-                if (g.logoUrl != null) {
-                    AsyncImage(
-                        model = g.logoUrl,
-                        contentDescription = g.title,
-                        modifier = Modifier.height(if (compact) 48.dp else 72.dp).widthIn(max = 320.dp),
-                    )
-                } else {
-                    Text(
-                        g.title,
-                        style = if (compact) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayMedium,
-                        color = NexusColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                g.description?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NexusColors.TextSecondary,
-                        maxLines = if (compact) 1 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    NexusButton("Jugar", onClick = onPlay, style = NexusButtonStyle.Primary, leading = "▶")
-                    NexusButton("Detalles", onClick = onDetails)
-                }
-            }
-        }
-    }
-}
-
-/** Fondo de la portada: el banner del juego o, si no hay, su carátula/color, fundidos con el fondo. */
-@Composable
-private fun HeroArt(game: Game) {
-    val tint = game.dominantColor?.let(::Color) ?: NexusColors.Accent
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .clip(shape),
-    ) {
-        val art = game.heroUrl ?: game.coverUrl
-        if (art != null) {
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = if (game.heroUrl != null) Alignment.Center else Alignment.TopCenter,
-                alpha = if (game.heroUrl != null) 1f else 0.45f,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.08f), Color.Transparent))),
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to NexusColors.Void.copy(alpha = 0.92f),
-                        0.55f to NexusColors.Void.copy(alpha = 0.35f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.6f))),
-        )
     }
 }
 

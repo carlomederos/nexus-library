@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.core.model.Game
@@ -30,18 +31,20 @@ fun Shelf(
     onGameClick: (Game) -> Unit,
     modifier: Modifier = Modifier,
     onGameFocused: (Game) -> Unit = {},
+    cardWidth: Dp = 140.dp,
 ) {
     Column(modifier = modifier) {
         SectionHeader(title, count = games.size, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(cardWidth * 0.16f),
         ) {
             items(games, key = { it.id }) { game ->
                 GameCard(
                     game = game,
                     onClick = { onGameClick(game) },
                     onFocused = onGameFocused,
+                    width = cardWidth,
                     modifier = Modifier.animateItem(),
                 )
             }

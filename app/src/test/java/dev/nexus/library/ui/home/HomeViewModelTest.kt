@@ -8,8 +8,8 @@ import org.junit.Test
 
 class HomeViewModelTest {
 
-    private fun game(id: String, platform: String, fav: Boolean = false, added: Long = 0) =
-        Game(id, "Game $id", GameType.ROM, platform, isFavorite = fav, addedAt = added)
+    private fun game(id: String, platform: String, fav: Boolean = false, added: Long = 0, hero: String? = null) =
+        Game(id, "Game $id", GameType.ROM, platform, isFavorite = fav, addedAt = added, heroUrl = hero)
 
     @Test
     fun emptyLibrary_isEmptyState() {
@@ -17,20 +17,37 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun heroIsMostRecentlyPlayed_elseFirstGame() {
-        val a = game("a", "snes"); val b = game("b", "psp")
-        val withRecent = HomeViewModel.buildState(listOf(a, b), listOf(b)) as HomeUiState.Ready
-        assertEquals(b, withRecent.hero)
-        val noRecent = HomeViewModel.buildState(listOf(a, b), emptyList()) as HomeUiState.Ready
-        assertEquals(a, noRecent.hero)
+    fun featuredStartsWithRecent_thenFavorites_thenArt_withoutDuplicates() {
+        val a = game("a", "snes", added = 1)
+        val b = game("b", "psp", fav = true, added = 2)
+        val c = game("c", "gba", added = 3, hero = "https://example.com/c.png")
+        val d = game("d", "n64", added = 4)
+        val state = HomeViewModel.buildState(listOf(a, b, c, d), listOf(a)) as HomeUiState.Ready
+        assertEquals(listOf("a", "b", "c", "d"), state.featured.map { it.id })
     }
 
     @Test
-    fun shelvesFollowConsoleOrder() {
+    fun featuredIsCappedAtSix() {
+        val games = (1..10).map { game("g$it", "snes", added = it.toLong()) }
+        val state = HomeViewModel.buildState(games, emptyList()) as HomeUiState.Ready
+        assertEquals(6, state.featured.size)
+        assertEquals("g10", state.featured.first().id)
+    }
+
+    @Test
+    fun shelvesAreNotRepeated_andSystemsReplacePerPlatformShelves() {
         val games = listOf(game("a", "psp"), game("b", "android", fav = true), game("c", "snes"))
         val state = HomeViewModel.buildState(games, emptyList()) as HomeUiState.Ready
-        val titles = state.shelves.map { it.title }
-        assertEquals(listOf("Favoritos", "Agregados recientemente", "Android", "Super Nintendo", "PlayStation Portable"), titles)
-        assertTrue(state.shelves.none { it.title == "Continuar jugando" })
+        assertEquals(listOf("Favoritos", "Agregados recientemente"), state.shelves.map { it.title })
+        assertEquals(listOf("android", "snes", "psp"), state.systems.map { it.platformId })
+        assertTrue(state.systems.all { it.count == 1 })
+    }
+
+    @Test
+    fun favoritesIdenticalToContinue_areShownOnce() {
+        val a = game("a", "snes", fav = true)
+        val state = HomeViewModel.buildState(listOf(a, game("b", "gba")), listOf(a)) as HomeUiState.Ready
+        assertEquals(listOf("Continuar jugando", "Agregados recientemente"), state.shelves.map { it.title })
+        assertEquals(ShelfStyle.Wide, state.shelves.first().style)
     }
 }

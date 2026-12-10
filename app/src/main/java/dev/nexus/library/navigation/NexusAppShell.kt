@@ -142,6 +142,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
     val tabs = remember(launcherMode) { tabsFor(launcherMode) }
     val currentTab = backStack?.destination.tabIndex(tabs)
     var searchPending by remember { mutableStateOf(false) }
+    // Sistema elegido en Inicio: Biblioteca abre con ese filtro.
+    var platformPending by remember { mutableStateOf<String?>(null) }
 
     fun goTo(route: Any) = navController.navigate(route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -162,7 +164,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     navController.popBackStack(HomeRoute, inclusive = false)
                     goTo(HomeRoute)
                 }
-                ShellCommand.FAVORITE -> Unit
+                ShellCommand.FAVORITE, ShellCommand.SMALLER_COVERS, ShellCommand.BIGGER_COVERS -> Unit
             }
         }
     }
@@ -194,7 +196,13 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 popExitTransition = { fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), targetScale = 0.94f) },
             ) {
                 composable<HomeRoute> {
-                    Inset { HomeScreen(onAccentChange = { accent = it }, onOpenGame = openGame) }
+                    Inset {
+                        HomeScreen(
+                            onAccentChange = { accent = it },
+                            onOpenGame = openGame,
+                            onOpenSystem = { platformPending = it; goTo(LibraryRoute) },
+                        )
+                    }
                 }
                 composable<LibraryRoute> {
                     Inset {
@@ -204,6 +212,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                         onAccentChange = { accent = it },
                         focusSearch = searchPending,
                         onSearchFocused = { searchPending = false },
+                        selectPlatform = platformPending,
+                        onPlatformSelected = { platformPending = null },
                     )
                     }
                 }
@@ -261,6 +271,7 @@ private fun hintsFor(destination: NavDestination?, isTab: Boolean): List<PadHint
         PadHint(PadButton.A, "Abrir"),
         PadHint(PadButton.X, "Favorito"),
         PadHint(PadButton.Y, "Buscar"),
+        PadHint(PadButton.L2, "Tamaño", also = PadButton.R2),
         PadHint(PadButton.L1, "Pestañas", also = PadButton.R1),
     )
     destination.hasRoute(GameDetailRoute::class) -> listOf(

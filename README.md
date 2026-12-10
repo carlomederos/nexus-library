@@ -67,5 +67,8 @@ de RAM” ni promesas de FPS.
 - Pantalla completa en horizontal, con fondo animado, carátulas que brillan al enfocarse y transiciones entre pantallas.
 - Inicio funciona como en una consola: la portada muestra el juego enfocado, con su descripción.
 - Con mando aparecen los botones de cada acción: **A** abrir/aceptar, **B** atrás, **X** favorito, **Y** buscar,
-  **L1/R1** pestañas y **START** inicio. Al tocar la pantalla se ocultan.
+  **L1/R1** pestañas, **L2/R2** tamaño de carátulas y **START** inicio. Al tocar la pantalla se ocultan.
+- Inicio abre con un carrusel de destacados que avanza solo; debajo, Continuar jugando, Favoritos, lo agregado
+  hace poco y un acceso por sistema.
+- Las carátulas pueden ser chicas, medianas o grandes (selector en Biblioteca o L2/R2 con mando).
 - Descripciones y año de lanzamiento desde Wikipedia (español y, si no hay, inglés), con enlace a la fuente.

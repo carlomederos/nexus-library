@@ -15,3 +15,19 @@ fun OnFavoriteButton(action: () -> Unit) {
         commands.collect { if (it == ShellCommand.FAVORITE) current.value() }
     }
 }
+
+/** L2/R2 del mando: achicar o agrandar las carátulas de esta pantalla. */
+@Composable
+fun OnCoverSizeButtons(onChange: (bigger: Boolean) -> Unit) {
+    val commands = LocalShellCommands.current
+    val current = rememberUpdatedState(onChange)
+    LaunchedEffect(commands) {
+        commands.collect {
+            when (it) {
+                ShellCommand.SMALLER_COVERS -> current.value(false)
+                ShellCommand.BIGGER_COVERS -> current.value(true)
+                else -> Unit
+            }
+        }
+    }
+}

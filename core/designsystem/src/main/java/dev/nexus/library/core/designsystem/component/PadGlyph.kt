@@ -40,6 +40,8 @@ enum class PadButton(val label: String, val color: Color, val round: Boolean = t
     Y("Y", NexusColors.PadY),
     L1("L1", NexusColors.TextSecondary, round = false),
     R1("R1", NexusColors.TextSecondary, round = false),
+    L2("L2", NexusColors.TextSecondary, round = false),
+    R2("R2", NexusColors.TextSecondary, round = false),
     START("START", NexusColors.TextSecondary, round = false),
 }
 

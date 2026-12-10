@@ -166,7 +166,8 @@ fun GameCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                PlaceholderCover(game)
+                // Sin carátula real el título ya va dentro de la tarjeta: no se repite debajo.
+                PlaceholderCover(game, width, titleIsAccessible = showTitle)
             }
             if (game.isFavorite) {
                 Text(
@@ -181,7 +182,7 @@ fun GameCard(
                 )
             }
         }
-        if (showTitle) Text(
+        if (showTitle && game.coverUrl != null) Text(
             text = game.title,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal),
             color = titleColor,
@@ -200,7 +201,7 @@ private const val SHINE_END = 1.5f
  * y el ícono (apps) o el título (ROMs).
  */
 @Composable
-private fun PlaceholderCover(game: Game) {
+private fun PlaceholderCover(game: Game, width: Dp, titleIsAccessible: Boolean) {
     val base = game.dominantColor?.let { Color(it) } ?: platformTint(game.platformId)
     val platform = Platform.byId(game.platformId)
     Box(
@@ -242,12 +243,18 @@ private fun PlaceholderCover(game: Game) {
         } else {
             Text(
                 game.title,
-                style = MaterialTheme.typography.titleLarge,
+                style = when {
+                    width < 124.dp -> MaterialTheme.typography.titleMedium
+                    width > 168.dp -> MaterialTheme.typography.headlineSmall
+                    else -> MaterialTheme.typography.titleLarge
+                },
                 color = NexusColors.TextPrimary,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
-                // Decorativo: el título ya lo anuncian la tarjeta y el texto de abajo.
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).clearAndSetSemantics { },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+                    .then(if (titleIsAccessible) Modifier else Modifier.clearAndSetSemantics { }),
             )
         }
         PlatformBadge(

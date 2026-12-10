@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.nexus.library.core.model.CoverSize
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,25 @@ class UserPreferences @Inject constructor(
         context.dataStore.data.map { it[steamGridDbKey]?.takeIf(String::isNotBlank) }
 
     suspend fun currentSteamGridDbApiKey(): String? = steamGridDbApiKey.first()
+
+    private val coverSizeKey = stringPreferencesKey("cover_size")
+
+    val coverSize: Flow<CoverSize> = context.dataStore.data.map { CoverSize.fromName(it[coverSizeKey]) }
+
+    /** Agranda o achica las carátulas un paso y devuelve el tamaño nuevo. */
+    suspend fun stepCoverSize(bigger: Boolean): CoverSize {
+        var result = CoverSize.MEDIUM
+        context.dataStore.edit { prefs ->
+            val current = CoverSize.fromName(prefs[coverSizeKey])
+            result = if (bigger) current.bigger() else current.smaller()
+            prefs[coverSizeKey] = result.name
+        }
+        return result
+    }
+
+    suspend fun setCoverSize(size: CoverSize) {
+        context.dataStore.edit { it[coverSizeKey] = size.name }
+    }
 
     /** Emulador predeterminado por sistema (id de plantilla), elegido por el usuario. */
     val defaultEmulators: Flow<Map<String, String>> = context.dataStore.data.map { prefs ->

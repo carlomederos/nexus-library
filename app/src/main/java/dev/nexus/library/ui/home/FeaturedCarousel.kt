@@ -1,0 +1,293 @@
+package dev.nexus.library.ui.home
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import coil3.compose.AsyncImage
+import dev.nexus.library.core.designsystem.component.NexusButton
+import dev.nexus.library.core.designsystem.component.NexusButtonStyle
+import dev.nexus.library.core.designsystem.component.PlatformBadge
+import dev.nexus.library.core.designsystem.theme.NexusColors
+import dev.nexus.library.core.model.Game
+import dev.nexus.library.core.model.Platform
+import dev.nexus.library.ui.common.formatPlayTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
+
+private val PageShape = RoundedCornerShape(22.dp)
+private const val AUTO_ADVANCE_MS = 7_000L
+
+/**
+ * Carrusel de destacados: la tarjeta central es grande y las vecinas asoman a los lados, más pequeñas.
+ * Avanza solo cada pocos segundos hasta que el usuario lo toca o le pone el foco con el mando.
+ */
+@Composable
+fun FeaturedCarousel(
+    games: List<Game>,
+    height: Dp,
+    compact: Boolean,
+    onOpen: (Game) -> Unit,
+    onPlay: (Game) -> Unit,
+    onCurrentChange: (Game) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pager = rememberPagerState { games.size }
+    val scope = rememberCoroutineScope()
+    val dragged by pager.interactionSource.collectIsDraggedAsState()
+    var focusInside by remember { mutableStateOf(false) }
+    var userTouched by remember { mutableStateOf(false) }
+    if (dragged) userTouched = true
+    val currentChange by rememberUpdatedState(onCurrentChange)
+
+    LaunchedEffect(pager, games) {
+        snapshotFlow { pager.currentPage }.collect { games.getOrNull(it)?.let(currentChange) }
+    }
+    LaunchedEffect(pager, focusInside, userTouched, games.size) {
+        if (focusInside || userTouched || games.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(AUTO_ADVANCE_MS)
+            pager.animateScrollToPage((pager.currentPage + 1) % games.size, animationSpec = tween(750))
+        }
+    }
+
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val pageWidth = (maxWidth * 0.66f).coerceAtMost(860.dp)
+            val side = (maxWidth - pageWidth) / 2
+            HorizontalPager(
+                state = pager,
+                pageSize = PageSize.Fixed(pageWidth),
+                contentPadding = PaddingValues(horizontal = side),
+                pageSpacing = 20.dp,
+                beyondViewportPageCount = 1,
+                snapPosition = SnapPosition.Center,
+                key = { games[it].id },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .onFocusChanged { focusInside = it.hasFocus },
+            ) { page ->
+                val game = games[page]
+                val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+                FeaturedPage(
+                    game = game,
+                    compact = compact,
+                    current = page == pager.currentPage,
+                    onOpen = {
+                        if (page == pager.currentPage) onOpen(game) else scope.launch { pager.animateScrollToPage(page) }
+                    },
+                    onPlay = { onPlay(game) },
+                    onFocused = { scope.launch { pager.animateScrollToPage(page) } },
+                    modifier = Modifier.graphicsLayer {
+                        val s = lerp(1f, 0.84f, distance)
+                        scaleX = s
+                        scaleY = s
+                        alpha = lerp(1f, 0.45f, distance)
+                    },
+                )
+            }
+        }
+        if (games.size > 1) {
+            PageIndicator(
+                count = games.size,
+                current = pager.currentPage,
+                onSelect = { scope.launch { userTouched = true; pager.animateScrollToPage(it) } },
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeaturedPage(
+    game: Game,
+    compact: Boolean,
+    current: Boolean,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    onFocused: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tint = game.dominantColor?.let(::Color) ?: NexusColors.Accent
+    val border by animateColorAsState(if (current) tint.copy(alpha = 0.55f) else Color.Transparent, label = "pageBorder")
+    Box(
+        modifier
+            .fillMaxSize()
+            .shadow(if (current) 24.dp else 0.dp, PageShape, ambientColor = tint, spotColor = tint)
+            .clip(PageShape)
+            .background(NexusColors.Surface)
+            // Tocar la tarjeta abre la ficha; con mando el foco va directo a los botones.
+            .focusProperties { canFocus = false }
+            .clickable(onClick = onOpen)
+            .onFocusChanged { if (it.hasFocus) onFocused() },
+    ) {
+        PageArt(game, tint)
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to NexusColors.Void.copy(alpha = 0.94f), 0.6f to NexusColors.Void.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.7f))))
+        Box(Modifier.fillMaxSize().border(1.5.dp, border, PageShape))
+        Column(
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(0.62f)
+                .padding(start = 26.dp, bottom = if (compact) 16.dp else 24.dp, end = 8.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PlatformBadge(Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase())
+                game.releaseYear?.let { PlatformBadge(it.toString()) }
+                formatPlayTime(game.totalPlayTimeMs)?.let {
+                    Text("$it jugadas", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary, maxLines = 1)
+                }
+            }
+            if (game.logoUrl != null) {
+                AsyncImage(
+                    model = game.logoUrl,
+                    contentDescription = game.title,
+                    alignment = Alignment.CenterStart,
+                    modifier = Modifier.height(if (compact) 44.dp else 68.dp).widthIn(max = 300.dp),
+                )
+            } else {
+                Text(
+                    game.title,
+                    style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                    color = NexusColors.TextPrimary,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            game.description?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NexusColors.TextSecondary,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
+                NexusButton("Jugar", onClick = onPlay, style = NexusButtonStyle.Primary, leading = "▶")
+                NexusButton("Detalles", onClick = onOpen)
+            }
+        }
+    }
+}
+
+/** Arte de fondo: el banner del juego o, si no hay, su carátula de pie a la derecha sobre un degradado. */
+@Composable
+private fun PageArt(game: Game, tint: Color) {
+    if (game.heroUrl != null) {
+        AsyncImage(
+            model = game.heroUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), NexusColors.Surface, tint.copy(alpha = 0.25f)))),
+    ) {
+        val platform = Platform.byId(game.platformId)
+        if (game.coverUrl != null) {
+            AsyncImage(
+                model = game.coverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 36.dp, top = 18.dp, bottom = 18.dp)
+                    .fillMaxHeight()
+                    .aspectRatio(2f / 3f)
+                    .rotate(4f)
+                    .shadow(20.dp, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        } else {
+            Text(
+                platform?.shortName ?: game.platformId.uppercase(),
+                style = MaterialTheme.typography.displayLarge,
+                color = Color.White.copy(alpha = 0.10f),
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 28.dp)
+                    .clearAndSetSemantics { },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PageIndicator(count: Int, current: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        repeat(count) { i ->
+            val selected = i == current
+            val width by animateDpAsState(if (selected) 30.dp else 8.dp, tween(300), label = "dot")
+            Box(
+                Modifier
+                    .width(width)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(
+                        if (selected) Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan))
+                        else Brush.horizontalGradient(listOf(NexusColors.Outline, NexusColors.Outline)),
+                    )
+                    .focusProperties { canFocus = false }
+                    .clickable { onSelect(i) },
+            )
+        }
+    }
+}

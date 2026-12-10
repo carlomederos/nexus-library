@@ -88,8 +88,20 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    // Muchos mandos mandan L2/R2 solo como gatillos analógicos: se convierten en un “clic” al pasar la mitad.
+    private var leftTriggerDown = false
+    private var rightTriggerDown = false
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (Gamepad.isFromGamepad(event.source)) gamepadActive.value = true
+        if (Gamepad.isFromGamepad(event.source)) {
+            gamepadActive.value = true
+            val left = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
+            val right = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+            if (left > 0.5f && !leftTriggerDown) commands.tryEmit(ShellCommand.SMALLER_COVERS)
+            if (right > 0.5f && !rightTriggerDown) commands.tryEmit(ShellCommand.BIGGER_COVERS)
+            if (left > 0.5f) leftTriggerDown = true else if (left < 0.2f) leftTriggerDown = false
+            if (right > 0.5f) rightTriggerDown = true else if (right < 0.2f) rightTriggerDown = false
+        }
         return super.dispatchGenericMotionEvent(event)
     }
 
