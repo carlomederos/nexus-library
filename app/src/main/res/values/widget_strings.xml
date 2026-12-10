@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_continue_description">Tu último juego con un botón para volver a jugar.</string>
-    <string name="widget_favorites_description">Portadas de tus favoritos: toca una y empieza el juego.</string>
-    <string name="widget_status_description">Batería, temperatura y RAM del teléfono.</string>
-    <string name="widget_playtime_description">Horas jugadas esta semana y tu juego más jugado.</string>
+    <string name="widget_continue_description">Tu último juego listo para seguir. Más grande, también tus recientes.</string>
+    <string name="widget_favorites_description">Tus favoritos en portadas: toca una y empieza a jugar.</string>
+    <string name="widget_status_description">Batería, temperatura, RAM y espacio: ¿listo para jugar?</string>
+    <string name="widget_playtime_description">Tus horas de la semana, tu racha y tus juegos más jugados.</string>
+    <string name="widget_error_title">No se pudo cargar</string>
+    <string name="widget_error_body">Toca para reintentar</string>
 </resources>

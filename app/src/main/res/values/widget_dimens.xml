@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Esquinas de los widgets. En Android 12+ se usan las del sistema, iguales al resto del escritorio. -->
+    <dimen name="widget_radius">24dp</dimen>
+    <dimen name="widget_inner_radius">14dp</dimen>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Velo del póster: suave en todo el arte y casi opaco detrás del texto, que siempre ocupa lo mismo abajo. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#1407080C" android:centerY="0.5" android:centerColor="#4007080C" android:endColor="#9907080C" />
+            <corners android:radius="@dimen/widget_radius" />
+        </shape>
+    </item>
+    <item android:gravity="bottom" android:height="120dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#0007080C" android:centerY="0.45" android:centerColor="#B307080C" android:endColor="#F207080C" />
+            <corners android:bottomLeftRadius="@dimen/widget_radius" android:bottomRightRadius="@dimen/widget_radius" />
+        </shape>
+    </item>
+</layer-list>
