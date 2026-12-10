@@ -39,6 +39,10 @@ data class GameEntity(
     @ColumnInfo(defaultValue = "1") val isInstalled: Boolean = true,
     /** Cuándo se buscó carátula por última vez (null = nunca). Evita repetir búsquedas sin resultado. */
     val artworkCheckedAt: Long? = null,
+    /** Cuándo se buscó la descripción en Wikipedia (null = nunca). */
+    val infoCheckedAt: Long? = null,
+    /** Artículo de origen de [description], para la atribución. */
+    val infoSourceUrl: String? = null,
 )
 
 fun GameEntity.asModel() = Game(
@@ -59,6 +63,9 @@ fun GameEntity.asModel() = Game(
     addedAt = addedAt,
     lastPlayedAt = lastPlayedAt,
     totalPlayTimeMs = totalPlayTimeMs,
+    description = description,
+    releaseYear = releaseYear,
+    infoSourceUrl = infoSourceUrl,
 )
 
 fun Game.asEntity() = GameEntity(
@@ -76,9 +83,9 @@ fun Game.asEntity() = GameEntity(
     iconUrl = null,
     coverLocalPath = null,
     dominantColor = dominantColor,
-    description = null,
+    description = description,
     developer = null,
-    releaseYear = null,
+    releaseYear = releaseYear,
     genres = null,
     isFavorite = isFavorite,
     isHidden = isHidden,
@@ -87,4 +94,5 @@ fun Game.asEntity() = GameEntity(
     totalPlayTimeMs = totalPlayTimeMs,
     boosterProfileId = null,
     isInstalled = isInstalled,
+    infoSourceUrl = infoSourceUrl,
 )

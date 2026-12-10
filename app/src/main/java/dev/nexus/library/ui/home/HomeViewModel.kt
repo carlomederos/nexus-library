@@ -27,7 +27,7 @@ sealed interface HomeUiState {
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    repository: GameRepository,
+    private val repository: GameRepository,
     private val launcher: GameLauncher,
 ) : ViewModel() {
 
@@ -36,6 +36,13 @@ class HomeViewModel @Inject constructor(
 
     fun play(game: Game) {
         viewModelScope.launch { launcher.launch(game).userMessage()?.let { _messages.send(it) } }
+    }
+
+    fun toggleFavorite(game: Game) {
+        viewModelScope.launch {
+            repository.setFavorite(game.id, !game.isFavorite)
+            _messages.send(if (game.isFavorite) "Quitado de favoritos" else "★ Agregado a favoritos")
+        }
     }
 
     val uiState: StateFlow<HomeUiState> = combine(

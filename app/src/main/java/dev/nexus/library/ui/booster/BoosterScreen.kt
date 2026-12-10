@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nexus.library.booster.BoosterPermission
 import dev.nexus.library.booster.SessionRules
 import dev.nexus.library.booster.ThermalLevel
+import dev.nexus.library.core.designsystem.component.NexusCutShape
 import dev.nexus.library.core.designsystem.theme.NexusColors
 
 @Composable
@@ -83,7 +84,7 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                     style = MaterialTheme.typography.titleMedium,
                     color = NexusColors.Glow,
                 )
-                OutlinedButton(onClick = viewModel::endSession) {
+                OutlinedButton(shape = NexusCutShape, onClick = viewModel::endSession) {
                     Text("Terminar sesión y restaurar", color = NexusColors.TextPrimary)
                 }
             }
@@ -144,7 +145,7 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                 color = if (has(BoosterPermission.USAGE)) NexusColors.Glow else NexusColors.TextSecondary,
             )
             if (!has(BoosterPermission.USAGE)) {
-                OutlinedButton(onClick = { requestPermission(BoosterPermission.USAGE) }) {
+                OutlinedButton(shape = NexusCutShape, onClick = { requestPermission(BoosterPermission.USAGE) }) {
                     Text("Conceder “Acceso a uso”", color = NexusColors.Warning)
                 }
             }
@@ -159,7 +160,7 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = NexusColors.TextSecondary,
                 )
-                OutlinedButton(onClick = { try { context.startActivity(viewModel.batteryIntent()) } catch (_: ActivityNotFoundException) { } }) {
+                OutlinedButton(shape = NexusCutShape, onClick = { try { context.startActivity(viewModel.batteryIntent()) } catch (_: ActivityNotFoundException) { } }) {
                     Text("Abrir optimización de batería", color = NexusColors.TextPrimary)
                 }
             }
@@ -227,7 +228,7 @@ private fun ToggleRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = NexusColors.Warning,
                 )
-                OutlinedButton(onClick = { onGrant(missing) }, modifier = Modifier.padding(top = 6.dp)) {
+                OutlinedButton(shape = NexusCutShape, onClick = { onGrant(missing) }, modifier = Modifier.padding(top = 6.dp)) {
                     Text("Conceder", color = NexusColors.Warning)
                 }
             }

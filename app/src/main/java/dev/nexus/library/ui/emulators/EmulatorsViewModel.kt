@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import dev.nexus.library.work.ArtworkScheduler
 
 data class SystemRow(
     val platform: Platform,
@@ -44,6 +45,7 @@ class EmulatorsViewModel @Inject constructor(
     private val registry: EmulatorRegistry,
     private val prefs: UserPreferences,
     private val launcher: GameLauncher,
+    private val artworkScheduler: ArtworkScheduler,
 ) : ViewModel() {
 
     /** Se incrementa al volver a la pantalla para recalcular qué emuladores están instalados. */
@@ -87,6 +89,8 @@ class EmulatorsViewModel @Inject constructor(
     fun installIntent(option: EmulatorOption): Intent? = option.template.storePackage?.let(launcher::storeIntent)
 
     private suspend fun report(r: RomScanResult) {
+        // Juegos nuevos: buscar ya su carátula y descripción.
+        artworkScheduler.syncSoon()
         val base = "ROMs: ${r.found} encontradas, ${r.added} nuevas" + if (r.missing > 0) ", ${r.missing} ya no están" else ""
         _messages.send(if (r.failedFolders.isEmpty()) base else "$base. Sin acceso a: ${r.failedFolders.joinToString()}")
     }

@@ -43,6 +43,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nexus.library.core.data.sync.RomFolder
+import dev.nexus.library.core.designsystem.component.NexusCutShape
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.core.model.Platform
 import dev.nexus.library.ui.common.CollectMessages
@@ -102,12 +103,13 @@ fun EmulatorsScreen(onBack: () -> Unit, viewModel: EmulatorsViewModel = hiltView
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
+                    shape = NexusCutShape,
                     onClick = { pickFolder.launch(null) },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
                 ) { Text("+ Agregar carpeta") }
                 if (state.folders.isNotEmpty()) {
-                    OutlinedButton(onClick = viewModel::rescan, enabled = !busy) {
+                    OutlinedButton(shape = NexusCutShape, onClick = viewModel::rescan, enabled = !busy) {
                         Text("Escanear ahora", color = NexusColors.TextPrimary)
                     }
                 }
@@ -184,7 +186,7 @@ private fun SystemCard(row: SystemRow, onSelect: (String) -> Unit, onInstall: (d
         if (installed.isEmpty()) {
             val suggestion = row.options.firstOrNull()
             if (suggestion != null) {
-                OutlinedButton(onClick = { onInstall(suggestion) }, enabled = suggestion.template.storePackage != null) {
+                OutlinedButton(shape = NexusCutShape, onClick = { onInstall(suggestion) }, enabled = suggestion.template.storePackage != null) {
                     Text(
                         if (suggestion.template.storePackage != null) "Instalar ${suggestion.template.name}"
                         else "${suggestion.template.name} (desde su web)",
@@ -194,7 +196,7 @@ private fun SystemCard(row: SystemRow, onSelect: (String) -> Unit, onInstall: (d
             }
         } else {
             Box {
-                OutlinedButton(onClick = { menuOpen = true }, enabled = installed.size > 1) {
+                OutlinedButton(shape = NexusCutShape, onClick = { menuOpen = true }, enabled = installed.size > 1) {
                     Text(
                         (row.selected?.template?.name ?: "—") + if (installed.size > 1) "  ▾" else "",
                         color = NexusColors.Glow,

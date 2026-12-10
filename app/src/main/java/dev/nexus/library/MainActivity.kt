@@ -5,11 +5,17 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import dev.nexus.library.core.designsystem.component.LocalGamepadActive
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import dev.nexus.library.core.designsystem.theme.NexusTheme
@@ -24,6 +30,9 @@ class MainActivity : ComponentActivity() {
 
     private val commands = MutableSharedFlow<ShellCommand>(extraBufferCapacity = 8)
 
+    /** Se activa con cualquier botón o stick del mando y se apaga al tocar la pantalla. */
+    private val gamepadActive = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -32,9 +41,17 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        // Pantalla completa como en una consola: las barras del sistema aparecen deslizando desde el borde.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
         setContent {
             NexusTheme {
-                CompositionLocalProvider(LocalShellCommands provides commands) {
+                CompositionLocalProvider(
+                    LocalShellCommands provides commands,
+                    LocalGamepadActive provides gamepadActive.value,
+                ) {
                     NexusAppShell()
                 }
             }
@@ -50,6 +67,7 @@ class MainActivity : ComponentActivity() {
     // Activity.dispatchKeyEvent es API pública; androidx.core la marca @RestrictTo en su ComponentActivity (falso positivo).
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (Gamepad.isFromGamepad(event.source)) gamepadActive.value = true
         when (val mapping = Gamepad.map(event.keyCode)) {
             null -> Unit
             is Gamepad.Mapping.Remap -> return super.dispatchKeyEvent(
@@ -68,5 +86,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (Gamepad.isFromGamepad(event.source)) gamepadActive.value = true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) gamepadActive.value = false
+        return super.dispatchTouchEvent(event)
     }
 }

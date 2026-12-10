@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.text.Normalizer
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 
 sealed interface LibraryFilter {
     data object All : LibraryFilter
@@ -32,7 +35,10 @@ data class LibraryUiState(
 )
 
 @HiltViewModel
-class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewModel() {
+class LibraryViewModel @Inject constructor(private val repository: GameRepository) : ViewModel() {
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
     private val filter = MutableStateFlow<LibraryFilter>(LibraryFilter.All)
     private val sort = MutableStateFlow(LibrarySort.NAME)
     private val query = MutableStateFlow("")
@@ -43,6 +49,13 @@ class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewMod
     fun setFilter(value: LibraryFilter) { filter.value = value }
     fun setSort(value: LibrarySort) { sort.value = value }
     fun setQuery(value: String) { query.value = value }
+
+    fun toggleFavorite(game: Game) {
+        viewModelScope.launch {
+            repository.setFavorite(game.id, !game.isFavorite)
+            _messages.send(if (game.isFavorite) "Quitado de favoritos" else "★ Agregado a favoritos")
+        }
+    }
 
     companion object {
         fun buildState(all: List<Game>, filter: LibraryFilter, sort: LibrarySort, query: String = ""): LibraryUiState {

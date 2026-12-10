@@ -12,10 +12,17 @@ object NexusColors {
     val Accent = Color(0xFF7C5CFF)       // violeta eléctrico
     val AccentSoft = Color(0xFFB4A3FF)
     val Glow = Color(0xFF2EE6A6)         // verde menta: foco / “jugar”
+    val GlowCyan = Color(0xFF38D9FF)     // segundo tono del degradado de foco
     val Warning = Color(0xFFFFB547)
     val Danger = Color(0xFFFF5A6E)
 
     val TextPrimary = Color(0xFFF2F4FA)
     val TextSecondary = Color(0xFF9AA3B8)
     val TextMuted = Color(0xFF5E667A)
+
+    // Botones del mando (colores convencionales de los botones frontales).
+    val PadA = Color(0xFF3DDC84)
+    val PadB = Color(0xFFFF5A6E)
+    val PadX = Color(0xFF4FA3FF)
+    val PadY = Color(0xFFFFC93D)
 }

@@ -1,6 +1,6 @@
 # Política de privacidad de Nexus Library
 
-_Última actualización: 10 de diciembre de 2026_
+_Última actualización: 10 de diciembre de 2026 (descripciones de Wikipedia)_
 
 Nexus Library (“Nexus”) es una biblioteca de juegos que funciona en tu teléfono. No tiene cuentas, anuncios ni
 analíticas, y no envía tus datos a ningún servidor propio.
@@ -19,6 +19,9 @@ analíticas, y no envía tus datos a ningún servidor propio.
 
 Nexus solo se conecta a internet para:
 
+- **Wikipedia** (`es.wikipedia.org` y `en.wikipedia.org`): se envía el **nombre del juego** para buscar su
+  descripción y año de lanzamiento. No hace falta cuenta ni clave. Los textos son de Wikipedia (licencia CC BY-SA) y
+  cada ficha enlaza el artículo de origen. Wikimedia tiene su propia política de privacidad.
 - **SteamGridDB** (`steamgriddb.com`), si guardas tu API key: se envía el **nombre del juego** y tu API key para
   buscar carátulas, y luego se descargan las imágenes. SteamGridDB tiene su propia política de privacidad.
 - **Google Play**, solo si pulsas “Instalar” en un emulador: Nexus abre la tienda y no envía datos.

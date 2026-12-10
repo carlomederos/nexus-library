@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nexus.library.core.designsystem.component.NexusCutShape
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.ui.common.CollectMessages
 
@@ -79,6 +80,7 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 color = NexusColors.TextSecondary,
             )
             Button(
+                shape = NexusCutShape,
                 onClick = onOpenEmulators,
                 colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
             ) { Text("Configurar emuladores y carpetas") }
@@ -94,14 +96,15 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!launcherMode) {
                     Button(
+                        shape = NexusCutShape,
                         onClick = { viewModel.setLauncherMode(true); openHomeSettings() },
                         colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
                     ) { Text("Activar y elegir Nexus") }
                 } else {
-                    OutlinedButton(onClick = openHomeSettings) {
+                    OutlinedButton(shape = NexusCutShape, onClick = openHomeSettings) {
                         Text(if (isDefaultHome) "Cambiar pantalla de inicio" else "Elegir Nexus como inicio", color = NexusColors.TextPrimary)
                     }
-                    OutlinedButton(onClick = { viewModel.setLauncherMode(false) }) {
+                    OutlinedButton(shape = NexusCutShape, onClick = { viewModel.setLauncherMode(false) }) {
                         Text("Desactivar", color = NexusColors.Warning)
                     }
                 }
@@ -124,10 +127,12 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
+                    shape = NexusCutShape,
                     onClick = { exportLauncher.launch("nexus-backup-${LocalDate.now()}.json") },
                     enabled = !busy,
                 ) { Text("Exportar", color = NexusColors.TextPrimary) }
                 OutlinedButton(
+                    shape = NexusCutShape,
                     onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     enabled = !busy,
                 ) { Text("Restaurar", color = NexusColors.TextPrimary) }
@@ -148,7 +153,7 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextSecondary,
             )
-            OutlinedButton(onClick = viewModel::rescan, enabled = !busy) {
+            OutlinedButton(shape = NexusCutShape, onClick = viewModel::rescan, enabled = !busy) {
                 Text("Volver a escanear juegos", color = NexusColors.TextPrimary)
             }
         }
@@ -168,15 +173,16 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
+                    shape = NexusCutShape,
                     onClick = { viewModel.saveApiKey(keyState.text.toString()); keyState.clearText() },
                     enabled = !busy && keyState.text.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
                 ) { Text("Guardar") }
-                OutlinedButton(onClick = viewModel::downloadArtwork, enabled = !busy && hasKey) {
+                OutlinedButton(shape = NexusCutShape, onClick = viewModel::downloadArtwork, enabled = !busy && hasKey) {
                     Text("Descargar carátulas ahora", color = NexusColors.TextPrimary)
                 }
                 if (hasKey) {
-                    OutlinedButton(onClick = { viewModel.saveApiKey("") }, enabled = !busy) {
+                    OutlinedButton(shape = NexusCutShape, onClick = { viewModel.saveApiKey("") }, enabled = !busy) {
                         Text("Quitar", color = NexusColors.Danger)
                     }
                 }
@@ -192,7 +198,8 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             Text(
                 "Privacidad: Nexus no tiene cuentas, anuncios ni analíticas, y no envía datos tuyos a ningún servidor. " +
                     "Tu biblioteca, tiempos y ajustes se quedan en el teléfono. Solo se conecta a internet para buscar " +
-                    "carátulas en SteamGridDB (envía el nombre del juego y tu API key) y para descargarlas.",
+                    "descripciones en Wikipedia (envía el nombre del juego) y carátulas en SteamGridDB (el nombre " +
+                    "del juego y tu API key). Las descripciones son de Wikipedia, con licencia CC BY-SA.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextSecondary,
             )

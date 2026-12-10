@@ -63,6 +63,18 @@ interface GameDao {
     @Query("UPDATE games SET coverUrl = NULL, heroUrl = NULL, logoUrl = NULL, artworkCheckedAt = NULL WHERE id = :id")
     suspend fun clearArtwork(id: String)
 
+    @Query("SELECT * FROM games WHERE isInstalled = 1 AND description IS NULL AND infoCheckedAt IS NULL")
+    suspend fun gamesNeedingInfo(): List<GameEntity>
+
+    @Query(
+        "UPDATE games SET description = :description, releaseYear = COALESCE(:year, releaseYear), " +
+            "infoSourceUrl = :sourceUrl, infoCheckedAt = :checkedAt WHERE id = :id",
+    )
+    suspend fun updateInfo(id: String, description: String?, year: Int?, sourceUrl: String?, checkedAt: Long)
+
+    @Query("UPDATE games SET description = NULL, infoSourceUrl = NULL, infoCheckedAt = NULL WHERE id = :id")
+    suspend fun clearInfo(id: String)
+
     @Query("UPDATE games SET artworkCheckedAt = NULL WHERE coverUrl IS NULL")
     suspend fun resetMissingArtworkChecks()
 

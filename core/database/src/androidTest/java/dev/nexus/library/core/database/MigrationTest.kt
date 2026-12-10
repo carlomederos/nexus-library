@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,27 @@ class MigrationTest {
                 assertEquals(1, c.getInt(1))
                 assertEquals(1234L, c.getLong(2))
                 assertEquals(1, c.getInt(3))
+            }
+        }
+    }
+
+    @Test fun migrate2To3AddsEmptyInfoColumns() {
+        helper.createDatabase(DB, 2).use { db ->
+            db.execSQL(
+                """INSERT INTO games (id, title, type, platformId, packageName, romUri, romCrc32, emulatorOverrideId,
+                   coverUrl, heroUrl, logoUrl, iconUrl, coverLocalPath, dominantColor, description, developer,
+                   releaseYear, genres, isFavorite, isHidden, addedAt, lastPlayedAt, totalPlayTimeMs, boosterProfileId,
+                   isInstalled, artworkCheckedAt)
+                   VALUES ('rom:abc', 'Tekken 3', 'ROM', 'ps1', NULL, 'content://x', NULL, NULL,
+                   NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, 5, NULL, 99, NULL, 1, NULL)""",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 3, true).use { db ->
+            db.query("SELECT title, totalPlayTimeMs, infoCheckedAt, infoSourceUrl FROM games").use { c ->
+                c.moveToFirst()
+                assertEquals("Tekken 3", c.getString(0))
+                assertEquals(99L, c.getLong(1))
+                assertTrue(c.isNull(2) && c.isNull(3))
             }
         }
     }

@@ -56,7 +56,8 @@ Para probar un release sin la clave final (solo en tu equipo):
 >
 > • Detecta tus juegos de Android y tus ROMs (NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP y más).
 > • Abre cada ROM directamente en tu emulador favorito (RetroArch, PPSSPP, DuckStation, Dolphin…).
-> • Carátulas con SteamGridDB (usa tu propia API key gratuita).
+> • Descripción y año de cada juego desde Wikipedia, y carátulas con SteamGridDB (usa tu propia API key gratuita).
+> • Interfaz de consola: control total con mando, ayudas de botones en pantalla y animaciones.
 > • Modo juego: No molestar, pantalla encendida, brillo fijo y overlay de batería y temperatura. Todo se restaura al salir.
 > • Tiempo jugado y actividad de la semana.
 > • Manejable con mando y opción de usarla como pantalla de inicio.
@@ -67,8 +68,8 @@ Para probar un release sin la clave final (solo en tu equipo):
 
 ## 5. Formulario de seguridad de los datos
 
-- ¿Recopila o comparte datos? **No.** El nombre del juego que se envía a SteamGridDB lo pide el usuario al configurar
-  su propia API key y no está ligado a su identidad. Revisa la definición vigente de Play al rellenarlo.
+- ¿Recopila o comparte datos? **No.** Los nombres de juegos que se envían a Wikipedia y a SteamGridDB no están
+  ligados a la identidad del usuario. Revisa la definición vigente de Play al rellenarlo.
 - Cifrado en tránsito: **sí** (HTTPS).
 - Eliminación de datos: todo está en el teléfono; desinstalar o borrar los datos de la app lo elimina.
 

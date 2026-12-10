@@ -14,21 +14,27 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.nexus.library.core.data.artwork.ArtworkRepository
 import dev.nexus.library.core.data.artwork.ArtworkSyncResult
+import dev.nexus.library.core.data.info.GameInfoRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Descarga en segundo plano las carátulas que faltan (solo con red disponible). */
+/** Descarga en segundo plano las carátulas y descripciones que faltan (solo con red disponible). */
 @HiltWorker
 class ArtworkSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val artwork: ArtworkRepository,
+    private val info: GameInfoRepository,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = when (val result = artwork.syncMissing()) {
-        ArtworkSyncResult.NoApiKey, ArtworkSyncResult.InvalidApiKey -> Result.success()
-        is ArtworkSyncResult.Done ->
-            if (result.failed > 0 && runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+    override suspend fun doWork(): Result {
+        // Las descripciones no necesitan API key: se buscan siempre.
+        val infoFailed = info.syncMissing()
+        val artFailed = when (val result = artwork.syncMissing()) {
+            ArtworkSyncResult.NoApiKey, ArtworkSyncResult.InvalidApiKey -> 0
+            is ArtworkSyncResult.Done -> result.failed
+        }
+        return if (infoFailed + artFailed > 0 && runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.core.data.artwork.ArtworkRepository
+import dev.nexus.library.core.data.info.GameInfoRepository
 import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.repository.GameRepository
 import dev.nexus.library.core.model.Game
@@ -31,6 +32,7 @@ class GameDetailViewModel @Inject constructor(
     private val repository: GameRepository,
     private val launcher: GameLauncher,
     private val artwork: ArtworkRepository,
+    private val info: GameInfoRepository,
     private val artworkScheduler: ArtworkScheduler,
     private val prefs: UserPreferences,
     private val registry: EmulatorRegistry,
@@ -56,21 +58,26 @@ class GameDetailViewModel @Inject constructor(
 
     fun play() = withGame { launcher.launch(it).userMessage()?.let { msg -> _messages.send(msg) } }
 
-    fun toggleFavorite() = withGame { repository.setFavorite(it.id, !it.isFavorite) }
+    fun toggleFavorite() = withGame {
+        repository.setFavorite(it.id, !it.isFavorite)
+        _messages.send(if (it.isFavorite) "Quitado de favoritos" else "★ Agregado a favoritos")
+    }
 
     fun toggleHidden() = withGame {
         repository.setHidden(it.id, !it.isHidden)
         _messages.send(if (it.isHidden) "Visible otra vez en la biblioteca" else "Oculto de la biblioteca")
     }
 
-    fun searchArtwork() = withGame {
-        if (prefs.currentSteamGridDbApiKey() == null) {
-            _messages.send("Agrega tu API key de SteamGridDB en Ajustes para descargar carátulas")
-            return@withGame
-        }
-        artwork.refresh(it.id)
+    /** Vuelve a buscar la descripción (Wikipedia) y, si hay API key, la carátula (SteamGridDB). */
+    fun refreshData() = withGame {
+        info.refresh(it.id)
+        val hasKey = prefs.currentSteamGridDbApiKey() != null
+        if (hasKey) artwork.refresh(it.id)
         artworkScheduler.syncSoon()
-        _messages.send("Buscando carátula…")
+        _messages.send(
+            if (hasKey) "Buscando carátula y descripción…"
+            else "Buscando descripción… (para carátulas agrega tu API key de SteamGridDB en Ajustes)",
+        )
     }
 
     /** null = volver al emulador predeterminado del sistema. */

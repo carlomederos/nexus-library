@@ -11,9 +11,9 @@ import dev.nexus.library.core.database.entity.RomFolderEntity
 
 @Database(
     entities = [GameEntity::class, PlaySessionEntity::class, RomFolderEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class NexusDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao

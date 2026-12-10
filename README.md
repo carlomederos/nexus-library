@@ -61,3 +61,11 @@ de RAM” ni promesas de FPS.
 - Tests en emulador o teléfono (Room, migraciones y UI): `.\gradlew.bat :core:database:connectedDebugAndroidTest :core:designsystem:connectedDebugAndroidTest`.
 - Release con R8: `.\gradlew.bat assembleRelease` (firma en [docs/PUBLICACION.md](docs/PUBLICACION.md)).
 - Privacidad: [PRIVACY.md](PRIVACY.md).
+
+## Interfaz y mando
+
+- Pantalla completa en horizontal, con fondo animado, carátulas que brillan al enfocarse y transiciones entre pantallas.
+- Inicio funciona como en una consola: la portada muestra el juego enfocado, con su descripción.
+- Con mando aparecen los botones de cada acción: **A** abrir/aceptar, **B** atrás, **X** favorito, **Y** buscar,
+  **L1/R1** pestañas y **START** inicio. Al tocar la pantalla se ocultan.
+- Descripciones y año de lanzamiento desde Wikipedia (español y, si no hay, inglés), con enlace a la fuente.

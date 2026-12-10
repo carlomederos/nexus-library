@@ -21,6 +21,11 @@ data class Game(
     val addedAt: Long = 0L,
     val lastPlayedAt: Long? = null,
     val totalPlayTimeMs: Long = 0L,
+    /** Resumen del juego (de Wikipedia); null si aún no se buscó o no se encontró. */
+    val description: String? = null,
+    val releaseYear: Int? = null,
+    /** Artículo del que sale [description], para citar la fuente. */
+    val infoSourceUrl: String? = null,
 ) {
     companion object {
         fun nativeId(packageName: String) = "apk:$packageName"
