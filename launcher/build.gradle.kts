@@ -20,6 +20,7 @@ android {
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:data"))
+    api(project(":booster"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

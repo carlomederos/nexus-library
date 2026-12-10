@@ -43,6 +43,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.nexus.library.core.designsystem.component.NexusBackground
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.ui.addapp.AddAppScreen
+import dev.nexus.library.ui.booster.BoosterScreen
 import dev.nexus.library.ui.detail.GameDetailScreen
 import dev.nexus.library.ui.emulators.EmulatorsScreen
 import dev.nexus.library.ui.home.HomeScreen
@@ -54,6 +55,7 @@ import kotlin.reflect.KClass
 @Serializable data object HomeRoute
 @Serializable data object LibraryRoute
 @Serializable data object SettingsRoute
+@Serializable data object BoosterRoute
 @Serializable data class GameDetailRoute(val gameId: String)
 @Serializable data object AddAppRoute
 @Serializable data object EmulatorsRoute
@@ -63,6 +65,7 @@ private data class TopTab(val label: String, val route: Any, val routeClass: KCl
 private val tabs = listOf(
     TopTab("Inicio", HomeRoute, HomeRoute::class),
     TopTab("Biblioteca", LibraryRoute, LibraryRoute::class),
+    TopTab("Booster", BoosterRoute, BoosterRoute::class),
     TopTab("Ajustes", SettingsRoute, SettingsRoute::class),
 )
 
@@ -124,6 +127,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 composable<LibraryRoute> {
                     LibraryScreen(onOpenGame = openGame, onAddApp = { navController.navigate(AddAppRoute) })
                 }
+                composable<BoosterRoute> { BoosterScreen() }
                 composable<SettingsRoute> { SettingsScreen(onOpenEmulators = { navController.navigate(EmulatorsRoute) }) }
                 composable<GameDetailRoute> {
                     GameDetailScreen(onBack = { navController.popBackStack() })

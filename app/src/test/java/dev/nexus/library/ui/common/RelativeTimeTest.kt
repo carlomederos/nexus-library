@@ -16,3 +16,10 @@ class RelativeTimeTest {
     @Test fun years() = assertEquals("hace 2 años", ago(800 * 86_400_000L))
     @Test fun futureClampsToNow() = assertEquals("hace un momento", relativeTimeEs(now + 5_000, now))
 }
+
+class PlayTimeFormatTest {
+    @Test fun underAMinuteIsNull() = org.junit.Assert.assertNull(formatPlayTime(59_000))
+    @Test fun minutesOnly() = assertEquals("45 min", formatPlayTime(45 * 60_000L))
+    @Test fun exactHours() = assertEquals("2 h", formatPlayTime(2 * 3_600_000L))
+    @Test fun hoursAndMinutes() = assertEquals("2 h 15 min", formatPlayTime(2 * 3_600_000L + 15 * 60_000L))
+}

@@ -49,6 +49,7 @@ import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.core.model.Game
 import dev.nexus.library.core.model.Platform
 import dev.nexus.library.ui.common.CollectMessages
+import dev.nexus.library.ui.common.formatPlayTime
 import dev.nexus.library.ui.common.relativeTimeEs
 
 @Composable
@@ -206,6 +207,6 @@ private fun DetailAction(label: String, onClick: () -> Unit) {
 
 private fun statsLine(game: Game): String {
     val last = game.lastPlayedAt?.let { "Jugado " + relativeTimeEs(it, System.currentTimeMillis()) } ?: "Nunca jugado"
-    val hours = game.totalPlayTimeMs / 3_600_000
-    return if (hours > 0) "$last · $hours h en total" else last
+    val total = formatPlayTime(game.totalPlayTimeMs)
+    return if (total != null) "$last · $total en total" else last
 }

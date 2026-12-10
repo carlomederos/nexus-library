@@ -15,5 +15,7 @@ interface GameRepository {
     suspend fun setFavorite(id: String, favorite: Boolean)
     suspend fun setHidden(id: String, hidden: Boolean)
     suspend fun setEmulatorOverride(id: String, emulatorId: String?)
+    /** Registra una sesión de juego terminada y suma su duración al tiempo total. */
+    suspend fun recordPlaySession(gameId: String, startedAt: Long, endedAt: Long)
     suspend fun markPlayed(id: String, timestamp: Long = System.currentTimeMillis())
 }

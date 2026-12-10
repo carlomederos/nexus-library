@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.nexus.library.booster.GameSessionManager
 import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.repository.GameRepository
 import dev.nexus.library.core.model.Game
@@ -38,6 +39,7 @@ class GameLauncher @Inject constructor(
     private val repository: GameRepository,
     private val registry: EmulatorRegistry,
     private val prefs: UserPreferences,
+    private val sessions: GameSessionManager,
 ) {
     suspend fun launch(game: Game): LaunchResult {
         val result = when (game.type) {
@@ -56,11 +58,12 @@ class GameLauncher @Inject constructor(
             ?: options.firstOrNull { it.isInstalled }
     }
 
-    private fun launchNative(game: Game): LaunchResult {
+    private suspend fun launchNative(game: Game): LaunchResult {
         val pkg = game.packageName ?: return LaunchResult.NotInstalled
         val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return LaunchResult.NotInstalled
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        return start(intent) ?: LaunchResult.Launched
+        sessions.start(game, pkg)
+        return start(intent)?.also { sessions.cancel() } ?: LaunchResult.Launched
     }
 
     private suspend fun launchRom(game: Game): LaunchResult {
@@ -81,6 +84,8 @@ class GameLauncher @Inject constructor(
 
         val intent = buildIntent(template, values, romUri)
             ?: return LaunchResult.Failed("La plantilla de ${template.name} no es válida para este sistema")
+        // El modo juego se activa antes de abrir el emulador (así ya entra con “No molestar”).
+        sessions.start(game, pkg)
         val failure = start(intent) ?: return LaunchResult.Launched
 
         // Si la actividad de la plantilla ya no existe (cambió en una versión nueva), se intenta
@@ -93,6 +98,7 @@ class GameLauncher @Inject constructor(
             generic.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (start(generic) == null) return LaunchResult.Launched
         }
+        sessions.cancel()
         return failure
     }
 

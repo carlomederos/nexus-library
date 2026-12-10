@@ -99,13 +99,6 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
             }
         }
 
-        Section("Próximamente") {
-            Text(
-                "Game Booster: no molestar, brillo fijo y modo rendimiento al jugar (Fase 3).",
-                style = MaterialTheme.typography.bodyMedium,
-                color = NexusColors.TextMuted,
-            )
-        }
     }
 }
 

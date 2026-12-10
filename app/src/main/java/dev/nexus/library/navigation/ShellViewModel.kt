@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.nexus.library.booster.GameSessionManager
 import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.data.sync.RomLibrary
 import dev.nexus.library.work.ArtworkScheduler
@@ -17,10 +18,13 @@ class ShellViewModel @Inject constructor(
     private val librarySync: LibrarySync,
     private val romLibrary: RomLibrary,
     private val artworkScheduler: ArtworkScheduler,
+    private val sessions: GameSessionManager,
 ) : ViewModel() {
 
     fun onResume() {
         viewModelScope.launch {
+            // Volver a Nexus = terminó la partida: se restaura el sistema y se suma el tiempo jugado.
+            runCatching { sessions.end() }.onFailure { Log.w("Nexus", "Fallo al cerrar la sesión de juego", it) }
             try {
                 librarySync.syncInstalledApps()
                 romLibrary.scanIfStale(maxAgeMs = ROM_RESCAN_INTERVAL_MS)

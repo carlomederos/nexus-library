@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import dev.nexus.library.ui.common.CollectMessages
+import dev.nexus.library.ui.common.formatPlayTime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,6 +136,9 @@ private fun Hero(game: Game, onPlay: () -> Unit, onDetails: () -> Unit) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            formatPlayTime(game.totalPlayTimeMs)?.let { played ->
+                Text("$played jugadas", style = MaterialTheme.typography.bodyLarge, color = NexusColors.TextSecondary)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
