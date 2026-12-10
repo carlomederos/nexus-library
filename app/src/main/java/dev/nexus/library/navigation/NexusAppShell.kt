@@ -1,6 +1,6 @@
 package dev.nexus.library.navigation
 
-import androidx.compose.foundation.layout.Spacer
+import dev.nexus.library.booster.TrackInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.getValue
@@ -153,8 +153,9 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
         commands.collect { command ->
             val index = navController.currentBackStackEntry?.destination.tabIndex(tabs)
             when (command) {
-                ShellCommand.PREV_TAB -> if (index > 0) goTo(tabs[index - 1].route)
-                ShellCommand.NEXT_TAB -> if (index >= 0 && index < tabs.lastIndex) goTo(tabs[index + 1].route)
+                // Dan la vuelta: RB en la última pestaña lleva a Inicio y LB en Inicio lleva a la última.
+                ShellCommand.PREV_TAB -> if (index >= 0) goTo(tabs[if (index == 0) tabs.lastIndex else index - 1].route)
+                ShellCommand.NEXT_TAB -> if (index >= 0) goTo(tabs[if (index == tabs.lastIndex) 0 else index + 1].route)
                 ShellCommand.SEARCH -> { goTo(LibraryRoute); searchPending = true }
                 ShellCommand.GO_HOME -> {
                     navController.popBackStack(HomeRoute, inclusive = false)
@@ -184,6 +185,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 val musicPlaying by viewModel.musicPlaying.collectAsStateWithLifecycle()
+                val musicTrack by viewModel.musicTrack.collectAsStateWithLifecycle()
                 val musicActions = remember(viewModel) {
                     MusicActions(
                         playPause = viewModel::musicPlayPause,
@@ -196,6 +198,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     currentTab,
                     onSelect = { goTo(tabs[it].route) },
                     musicPlaying = musicPlaying,
+                    musicTrack = musicTrack,
                     musicActions = musicActions,
                     modifier = Modifier.cutoutPadding(),
                 )
@@ -330,6 +333,7 @@ private fun TopBar(
     currentTab: Int,
     onSelect: (Int) -> Unit,
     musicPlaying: Boolean,
+    musicTrack: TrackInfo?,
     musicActions: MusicActions,
     modifier: Modifier = Modifier,
 ) {
@@ -359,8 +363,7 @@ private fun TopBar(
         if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 4.dp), size = glyph)
         TabStrip(tabs, currentTab, onSelect, compact, Modifier.weight(1f))
         if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 4.dp, end = if (compact) 10.dp else 14.dp), size = glyph)
-        MusicChip(musicPlaying, musicActions)
-        Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
+        MusicChip(musicPlaying, musicTrack, compact, musicActions)
         StatusHud(compact)
     }
     }

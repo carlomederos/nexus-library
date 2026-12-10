@@ -204,7 +204,7 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
 
         Section("Mando") {
             Text(
-                "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña · L2/R2: tamaño de carátulas · " +
+                "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña (da la vuelta) · L2/R2: tamaño de carátulas · " +
                     "palanca derecha: arriba/abajo desplaza la pantalla y a los lados pasa el carrusel · X: favorito · Y: buscar · Start: inicio · Select: pausar o reanudar la música. " +
                     "Los botones en pantalla se dibujan como los de tu mando (PlayStation, Xbox o genérico).",
                 style = MaterialTheme.typography.bodyMedium,

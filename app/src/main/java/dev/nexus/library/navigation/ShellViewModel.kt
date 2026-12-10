@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.booster.GameSessionManager
 import dev.nexus.library.booster.MusicControl
+import dev.nexus.library.booster.TrackInfo
 import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.data.sync.RomLibrary
 import dev.nexus.library.core.data.prefs.UserPreferences
@@ -37,6 +38,9 @@ class ShellViewModel @Inject constructor(
     /** ¿Suena música en otra app? Para mostrar pausa o reproducir. */
     val musicPlaying: StateFlow<Boolean> =
         music.playingFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Canción que anunció Spotify (u otro reproductor compatible); null si ninguno avisó. */
+    val musicTrack: StateFlow<TrackInfo?> = music.track
 
     fun musicPlayPause() = music.playPause()
     fun musicNext() = music.next()

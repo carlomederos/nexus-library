@@ -1,5 +1,12 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeOut
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.widthIn
+import dev.nexus.library.booster.TrackInfo
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
@@ -54,13 +61,20 @@ class MusicActions(
 )
 
 /**
- * Música en la barra superior: nota y botón de pausa/reproducir de lo que suene en otra app (Spotify,
- * YouTube Music…). Al tocarla se abre un mini reproductor con anterior / pausa / siguiente.
+ * Música en la barra superior: nota, la canción (si el reproductor la anuncia, como Spotify) y pausa/reproducir.
+ * Al tocarla se abre un mini reproductor con anterior / pausa / siguiente.
  */
 @Composable
-internal fun MusicChip(playing: Boolean, actions: MusicActions) {
+internal fun MusicChip(playing: Boolean, track: TrackInfo?, compact: Boolean, actions: MusicActions) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    // Solo se ve mientras algo suena; al pausar se queda 30 s (o mientras el panel siga abierto) para poder reanudar.
+    var recentlyPlaying by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        if (playing) recentlyPlaying = true else { delay(30_000); recentlyPlaying = false }
+    }
+    val visible = playing || recentlyPlaying || open
+    AnimatedVisibility(visible, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+    Box(Modifier.padding(end = if (compact) 8.dp else 10.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -73,6 +87,14 @@ internal fun MusicChip(playing: Boolean, actions: MusicActions) {
                 .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         ) {
             NoteBadge(playing, 30.dp)
+            track?.let {
+                Column(Modifier.widthIn(max = if (compact) 110.dp else 170.dp)) {
+                    Text(it.title, style = MaterialTheme.typography.labelMedium, color = NexusColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    it.artist?.let { artist ->
+                        Text(artist, style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             MediaIcon(if (playing) MediaKind.Pause else MediaKind.Play, NexusColors.TextPrimary, 14.dp)
         }
         if (open) {
@@ -88,15 +110,16 @@ internal fun MusicChip(playing: Boolean, actions: MusicActions) {
                     visibleState = appear,
                     enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.92f, transformOrigin = TransformOrigin(1f, 0f)),
                 ) {
-                    MusicPanel(playing, actions)
+                    MusicPanel(playing, track, actions)
                 }
             }
         }
     }
+    }
 }
 
 @Composable
-private fun MusicPanel(playing: Boolean, actions: MusicActions) {
+private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicActions) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
@@ -110,23 +133,37 @@ private fun MusicPanel(playing: Boolean, actions: MusicActions) {
             NoteBadge(playing, 56.dp)
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (playing) "Sonando" else "Música en pausa",
+                    track?.title ?: if (playing) "Sonando" else "Música en pausa",
                     style = MaterialTheme.typography.titleMedium,
                     color = NexusColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Controla Spotify, YouTube Music y otras apps. Select del mando: pausa.",
+                    track?.let { listOfNotNull(it.artist, it.album).joinToString(" · ").ifEmpty { it.source } }
+                        ?: "Controla Spotify, YouTube Music y otras apps. Select del mando: pausa.",
                     style = MaterialTheme.typography.bodySmall,
                     color = NexusColors.TextSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                track?.let {
+                    Text("vía ${it.source}" + if (playing) "" else " · en pausa", style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             RoundControl(MediaKind.Previous, primary = false, onClick = actions.previous)
             RoundControl(if (playing) MediaKind.Pause else MediaKind.Play, primary = true, onClick = actions.playPause)
             RoundControl(MediaKind.Next, primary = false, onClick = actions.next)
+        }
+        if (track == null) {
+            Text(
+                "¿Usas Spotify? Para ver aquí la canción: en Spotify ve a Ajustes → “Estado de transmisión del " +
+                    "dispositivo” (Device Broadcast Status) y actívalo. Luego cambia de canción.",
+                style = MaterialTheme.typography.bodySmall,
+                color = NexusColors.TextMuted,
+            )
         }
     }
 }

@@ -95,14 +95,14 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                                     goHome()
                                 }
                                 OverlayAction.PREVIOUS, OverlayAction.PLAY_PAUSE, OverlayAction.NEXT -> {
-                                    val action = card.actionAt(e.x, e.y)
-                                    when (action) {
+                                    card.touchMusic()
+                                    when (card.actionAt(e.x, e.y)) {
                                         OverlayAction.PREVIOUS -> music.previous()
                                         OverlayAction.NEXT -> music.next()
                                         else -> music.playPause()
                                     }
                                     // La app de música tarda un instante en cambiar: se vuelve a leer en breve.
-                                    card.postDelayed({ card.setMusic(music.isPlaying()) }, 400)
+                                    card.postDelayed({ card.setMusic(music.isPlaying(), music.track.value?.title) }, 600)
                                 }
                                 null -> {
                                     card.mode = OverlayMode.COMPACT
@@ -145,8 +145,8 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
         view?.update(stats, elapsedMs)
     }
 
-    fun updateMusic(playing: Boolean) {
-        view?.setMusic(playing)
+    fun updateMusic(playing: Boolean, title: String?) {
+        view?.setMusic(playing, title)
     }
 
     fun hide() {
@@ -177,11 +177,26 @@ private class OverlayView(context: Context, private val title: String) : View(co
     private val playButton = RectF()
     private val nextButton = RectF()
     private var musicPlaying = false
+    private var musicTitle: String? = null
     private val iconPath = android.graphics.Path()
+    private val mutedText = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = MUTED; textSize = 10f * resources.displayMetrics.density }
 
-    fun setMusic(playing: Boolean) {
-        if (playing == musicPlaying) return
+    /** Última vez que sonó algo o que se tocó un botón de música. */
+    private var musicActiveAt = 0L
+
+    /** La fila de música solo se ve si algo suena (o sonó hace menos de 30 s, para poder reanudar). */
+    private val showMusic get() = musicPlaying || System.currentTimeMillis() - musicActiveAt < MUSIC_GRACE_MS
+
+    fun touchMusic() {
+        musicActiveAt = System.currentTimeMillis()
+    }
+
+    fun setMusic(playing: Boolean, title: String?) {
+        val wasShown = showMusic
+        if (playing) musicActiveAt = System.currentTimeMillis()
         musicPlaying = playing
+        musicTitle = title
+        if (showMusic != wasShown) requestLayout()
         invalidate()
     }
     private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -220,7 +235,7 @@ private class OverlayView(context: Context, private val title: String) : View(co
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         when (mode) {
-            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(244f).toInt())
+            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(if (showMusic) 244f else 196f).toInt())
             OverlayMode.DOCKED -> setMeasuredDimension(px(16f).toInt(), px(56f).toInt())
             OverlayMode.COMPACT -> setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
         }
@@ -310,18 +325,24 @@ private class OverlayView(context: Context, private val title: String) : View(co
         bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
             if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
 
-        // Música: anterior / pausa / siguiente de la app que esté sonando.
-        y += px(20f)
-        canvas.drawText(if (musicPlaying) "♪ Sonando" else "♪ Música", pad, y + px(19f), muted)
-        val size = px(30f)
-        val right = w - pad
-        nextButton.set(right - size, y, right, y + size)
-        playButton.set(right - size * 2 - px(4f), y, right - size - px(4f), y + size)
-        prevButton.set(right - size * 3 - px(8f), y, right - size * 2 - px(8f), y + size)
-        mediaButton(canvas, prevButton, 'p')
-        mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
-        mediaButton(canvas, nextButton, 'n')
-        y += size
+        // Música: anterior / pausa / siguiente, solo si algo suena.
+        if (showMusic) {
+            y += px(20f)
+            val label = "♪ " + (musicTitle ?: if (musicPlaying) "Sonando" else "En pausa")
+            val song = TextUtils.ellipsize(label, mutedText, w - pad * 2 - px(112f), TextUtils.TruncateAt.END).toString()
+            canvas.drawText(song, pad, y + px(19f), muted)
+            val size = px(30f)
+            val right = w - pad
+            nextButton.set(right - size, y, right, y + size)
+            playButton.set(right - size * 2 - px(4f), y, right - size - px(4f), y + size)
+            prevButton.set(right - size * 3 - px(8f), y, right - size * 2 - px(8f), y + size)
+            mediaButton(canvas, prevButton, 'p')
+            mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
+            mediaButton(canvas, nextButton, 'n')
+            y += size
+        } else {
+            prevButton.setEmpty(); playButton.setEmpty(); nextButton.setEmpty()
+        }
 
         // Botones: medio ocultar la burbuja y volver a Nexus.
         val top = y + px(10f)
@@ -412,3 +433,5 @@ private class OverlayView(context: Context, private val title: String) : View(co
         const val DANGER = 0xFFFF5A6E.toInt()
     }
 }
+
+private const val MUSIC_GRACE_MS = 30_000L
