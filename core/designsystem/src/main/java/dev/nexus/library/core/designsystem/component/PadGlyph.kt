@@ -53,6 +53,8 @@ enum class PadButton(val label: String, val color: Color, val round: Boolean = t
     R1("R1", NexusColors.TextSecondary, round = false),
     L2("L2", NexusColors.TextSecondary, round = false),
     R2("R2", NexusColors.TextSecondary, round = false),
+    /** Palanca derecha. */
+    RS("RS", NexusColors.TextSecondary, round = false),
     START("START", NexusColors.TextSecondary, round = false),
 }
 
@@ -88,6 +90,7 @@ fun PadButton.labelFor(style: PadStyle): String = when (style) {
         PadButton.X -> "□"
         PadButton.Y -> "△"
         PadButton.START -> "OPTIONS"
+        PadButton.RS -> "R3"
         else -> label
     }
 }
@@ -191,7 +194,7 @@ fun PadHintBar(hints: List<PadHint>, modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()

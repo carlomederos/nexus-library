@@ -7,7 +7,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.booster.GameSessionManager
 import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.data.sync.RomLibrary
+import dev.nexus.library.core.data.prefs.UserPreferences
+import dev.nexus.library.core.model.AppBackground
 import dev.nexus.library.home.HomeMode
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import dev.nexus.library.work.ArtworkScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -20,11 +25,16 @@ class ShellViewModel @Inject constructor(
     private val romLibrary: RomLibrary,
     private val artworkScheduler: ArtworkScheduler,
     private val sessions: GameSessionManager,
+    prefs: UserPreferences,
     homeMode: HomeMode,
 ) : ViewModel() {
 
     /** En modo launcher se muestra la pestaña Apps (cajón de aplicaciones). */
     val launcherMode = homeMode.enabled
+
+    /** Fondo elegido en Ajustes (animado, liso, imagen o video). */
+    val background: StateFlow<AppBackground> =
+        prefs.background.stateIn(viewModelScope, SharingStarted.Eagerly, AppBackground())
 
     fun onResume() {
         viewModelScope.launch {

@@ -1,5 +1,8 @@
 package dev.nexus.library.ui.library
 
+import dev.nexus.library.core.designsystem.component.LocalGamepadActive
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -116,6 +119,15 @@ fun LibraryScreen(
     SideEffect { entered = true }
 
     val cardWidth = coverSize.widthDp.dp
+    // Con mando, el foco arranca en el primer juego (no en la búsqueda ni en los filtros).
+    val firstCard = remember { FocusRequester() }
+    val gamepad = LocalGamepadActive.current
+    LaunchedEffect(gamepad) {
+        if (gamepad && !editing) {
+            withFrameNanos { }
+            runCatching { firstCard.requestFocus() }
+        }
+    }
     val fullLine: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
     // Todo se desplaza junto: al bajar, la búsqueda y los filtros se van y las carátulas se ven completas.
@@ -200,6 +212,7 @@ fun LibraryScreen(
                         onAccentChange(it.dominantColor?.let(::Color) ?: NexusColors.Accent)
                     },
                     modifier = Modifier
+                        .then(if (i == 0) Modifier.focusRequester(firstCard) else Modifier)
                         .animateItem()
                         .staggeredEntrance(i, playEntrance),
                 )
@@ -224,6 +237,12 @@ private fun SearchBox(
     if (editing) {
         val focus = remember { FocusRequester() }
         var hadFocus by remember { mutableStateOf(false) }
+        val focusManager = LocalFocusManager.current
+        // B (o atrás) mientras escribes: cierra el teclado y te deja en Biblioteca, sin saltar a Inicio.
+        BackHandler {
+            focusManager.clearFocus()
+            onEditingChange(false)
+        }
         LaunchedEffect(Unit) {
             withFrameNanos { }
             runCatching { focus.requestFocus() }

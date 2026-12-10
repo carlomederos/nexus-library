@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.nexus.library.core.model.AppBackground
+import dev.nexus.library.core.model.BackgroundMode
 import dev.nexus.library.core.model.CoverSize
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -41,6 +43,20 @@ class UserPreferences @Inject constructor(
             prefs[coverSizeKey] = result.name
         }
         return result
+    }
+
+    private val backgroundModeKey = stringPreferencesKey("background_mode")
+    private val backgroundUriKey = stringPreferencesKey("background_uri")
+
+    val background: Flow<AppBackground> = context.dataStore.data.map {
+        AppBackground(BackgroundMode.fromName(it[backgroundModeKey]), it[backgroundUriKey])
+    }
+
+    suspend fun setBackground(mode: BackgroundMode, uri: String?) {
+        context.dataStore.edit {
+            it[backgroundModeKey] = mode.name
+            if (uri == null) it.remove(backgroundUriKey) else it[backgroundUriKey] = uri
+        }
     }
 
     suspend fun setCoverSize(size: CoverSize) {

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Acciones globales que no son “mover el foco” ni “aceptar”: las reparte el shell. */
-enum class ShellCommand { PREV_TAB, NEXT_TAB, SEARCH, GO_HOME, FAVORITE, SMALLER_COVERS, BIGGER_COVERS }
+enum class ShellCommand { PREV_TAB, NEXT_TAB, SEARCH, GO_HOME, FAVORITE, SMALLER_COVERS, BIGGER_COVERS, CAROUSEL_PREV, CAROUSEL_NEXT }
 
 val LocalShellCommands = staticCompositionLocalOf<Flow<ShellCommand>> { emptyFlow() }
 

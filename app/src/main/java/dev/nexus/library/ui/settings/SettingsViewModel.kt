@@ -11,6 +11,8 @@ import dev.nexus.library.core.data.backup.LibraryBackup
 import dev.nexus.library.core.data.artwork.ArtworkSyncResult
 import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.sync.LibrarySync
+import dev.nexus.library.core.model.AppBackground
+import dev.nexus.library.core.model.BackgroundMode
 import dev.nexus.library.home.HomeMode
 import java.io.IOException
 import kotlinx.coroutines.channels.Channel
@@ -34,6 +36,13 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val launcherMode: StateFlow<Boolean> = homeMode.enabled
+
+    val background: StateFlow<AppBackground> =
+        prefs.background.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppBackground())
+
+    fun setBackground(mode: BackgroundMode, uri: String? = null) {
+        viewModelScope.launch { prefs.setBackground(mode, uri) }
+    }
 
     fun isDefaultHome(): Boolean = homeMode.isDefaultHome()
 

@@ -1,5 +1,8 @@
 package dev.nexus.library.ui.home
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -114,11 +117,14 @@ internal fun HomeContent(
             val playEntrance = !entered
             SideEffect { entered = true }
 
+            val list = rememberLazyListState()
+            val scope = rememberCoroutineScope()
             ComfortableFocusScroll {
             BoxWithConstraints {
                 // Teléfono en horizontal (poca altura): carrusel más bajo para que asome la fila de abajo.
                 val compact = maxHeight < 480.dp
                 LazyColumn(
+                    state = list,
                     contentPadding = PaddingValues(top = 4.dp, bottom = 72.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 22.dp else 32.dp),
                 ) {
@@ -130,6 +136,8 @@ internal fun HomeContent(
                             onOpen = onGameClick,
                             onPlay = onPlay,
                             onCurrentChange = select,
+                            // Al volver a subir con el mando, mostrar el carrusel entero (no solo los botones).
+                            onFocusEnter = { scope.launch { list.animateScrollToItem(0) } },
                             modifier = Modifier.staggeredEntrance(0, playEntrance),
                         )
                     }

@@ -1,5 +1,8 @@
 package dev.nexus.library.ui.settings
 
+import dev.nexus.library.core.model.BackgroundMode
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,6 +63,19 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importBackup)
     }
+    val background by viewModel.background.collectAsStateWithLifecycle()
+    // Imagen o video del usuario: se guarda permiso de lectura permanente para que siga al reiniciar.
+    fun useMedia(mode: BackgroundMode, uri: Uri?) {
+        if (uri == null) return
+        val resolver = context.contentResolver
+        runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        background.uri?.takeIf { it != uri.toString() }?.let { old ->
+            runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        viewModel.setBackground(mode, uri.toString())
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { useMedia(BackgroundMode.IMAGE, it) }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { useMedia(BackgroundMode.VIDEO, it) }
     val openHomeSettings = {
         try { context.startActivity(viewModel.homeSettingsIntent()) } catch (_: ActivityNotFoundException) { }
     }
@@ -84,6 +100,50 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 onClick = onOpenEmulators,
                 colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
             ) { Text("Configurar emuladores y carpetas") }
+        }
+
+        Section("Fondo de la app") {
+            Text(
+                "Elige qué se ve detrás de tus juegos: el fondo animado de Nexus, uno oscuro y quieto, " +
+                    "una imagen tuya o un video en bucle (sin sonido; se pausa al salir de la app).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+            val current = background.effectiveMode
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackgroundMode.entries.forEach { mode ->
+                    val onClick = {
+                        when (mode) {
+                            BackgroundMode.IMAGE -> pickImage.launch(arrayOf("image/*"))
+                            BackgroundMode.VIDEO -> pickVideo.launch(arrayOf("video/*"))
+                            else -> viewModel.setBackground(mode)
+                        }
+                    }
+                    val label = when {
+                        mode == current && (mode == BackgroundMode.IMAGE || mode == BackgroundMode.VIDEO) -> "✓ ${mode.label} · cambiar"
+                        mode == current -> "✓ ${mode.label}"
+                        mode == BackgroundMode.IMAGE -> "Elegir imagen…"
+                        mode == BackgroundMode.VIDEO -> "Elegir video…"
+                        else -> mode.label
+                    }
+                    if (mode == current) {
+                        Button(
+                            shape = NexusCutShape,
+                            onClick = onClick,
+                            colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
+                        ) { Text(label) }
+                    } else {
+                        OutlinedButton(shape = NexusCutShape, onClick = onClick) { Text(label, color = NexusColors.TextPrimary) }
+                    }
+                }
+            }
+            if (current == BackgroundMode.VIDEO) {
+                Text(
+                    "Consejo: un video corto (10–30 s) y de poca resolución gasta menos batería.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NexusColors.TextMuted,
+                )
+            }
         }
 
         Section("Modo consola (launcher)") {
@@ -141,7 +201,9 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
 
         Section("Mando") {
             Text(
-                "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña · Y: buscar · Start: inicio",
+                "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña · L2/R2: tamaño de carátulas · " +
+                    "palanca derecha: pasar el carrusel · X: favorito · Y: buscar · Start: inicio. " +
+                    "Los botones en pantalla se dibujan como los de tu mando (PlayStation, Xbox o genérico).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextSecondary,
             )

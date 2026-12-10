@@ -1,12 +1,13 @@
 package dev.nexus.library.navigation
 
-import androidx.activity.compose.BackHandler
+import dev.nexus.library.ui.common.CustomBackdrop
+import dev.nexus.library.core.model.BackgroundMode
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.focus.focusProperties
+import android.app.ActivityManager
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -146,11 +147,10 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
     val backStack by navController.currentBackStackEntryAsState()
     var accent by remember { mutableStateOf(NexusColors.Accent) }
     val launcherMode by viewModel.launcherMode.collectAsStateWithLifecycle()
+    val background by viewModel.background.collectAsStateWithLifecycle()
     val tabs = remember(launcherMode) { tabsFor(launcherMode) }
     val currentTab = backStack?.destination.tabIndex(tabs)
     var searchPending by remember { mutableStateOf(false) }
-    val tabBarFocus = remember { FocusRequester() }
-    var tabBarHasFocus by remember { mutableStateOf(false) }
     // Sistema elegido en Inicio: Biblioteca abre con ese filtro.
     var platformPending by remember { mutableStateOf<String?>(null) }
 
@@ -173,7 +173,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     navController.popBackStack(HomeRoute, inclusive = false)
                     goTo(HomeRoute)
                 }
-                ShellCommand.FAVORITE, ShellCommand.SMALLER_COVERS, ShellCommand.BIGGER_COVERS -> Unit
+                ShellCommand.FAVORITE, ShellCommand.SMALLER_COVERS, ShellCommand.BIGGER_COVERS,
+                ShellCommand.CAROUSEL_PREV, ShellCommand.CAROUSEL_NEXT -> Unit
             }
         }
     }
@@ -185,7 +186,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
 
     val openGame: (String) -> Unit = { id -> navController.navigate(GameDetailRoute(id)) }
 
-    NexusBackground(accent = accent) {
+    NexusBackground(accent = accent, animated = background.effectiveMode == BackgroundMode.ANIMATED) {
+        CustomBackdrop(background)
         // El hueco de la cámara se respeta en cada pantalla (no aquí) para que el fondo del detalle llegue al borde.
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
@@ -197,10 +199,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     tabs,
                     currentTab,
                     onSelect = { goTo(tabs[it].route) },
-                    selectedFocus = tabBarFocus,
-                    modifier = Modifier
-                        .cutoutPadding()
-                        .onFocusChanged { tabBarHasFocus = it.hasFocus },
+                    modifier = Modifier.cutoutPadding(),
                 )
             }
             NavHost(
@@ -255,12 +254,6 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 }
             }
         }
-        // B del mando en una pestaña que no es Inicio: primero sube el foco a las pestañas (como en las consolas)
-        // en lugar de saltar a Inicio de golpe. Un segundo B ya vuelve a Inicio. Va después del NavHost para
-        // tener prioridad sobre su propio “atrás”.
-        BackHandler(enabled = LocalGamepadActive.current && currentTab > 0 && !tabBarHasFocus) {
-            runCatching { tabBarFocus.requestFocus() }
-        }
         PadHintBar(hintsFor(backStack?.destination, isTab = currentTab >= 0), Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -309,7 +302,14 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(tabs: List<To
 
 private fun hintsFor(destination: NavDestination?, isTab: Boolean): List<PadHint> = when {
     destination == null -> emptyList()
-    destination.hasRoute(HomeRoute::class) || destination.hasRoute(LibraryRoute::class) -> listOf(
+    destination.hasRoute(HomeRoute::class) -> listOf(
+        PadHint(PadButton.A, "Abrir"),
+        PadHint(PadButton.X, "Favorito"),
+        PadHint(PadButton.RS, "Carrusel"),
+        PadHint(PadButton.L2, "Tamaño", also = PadButton.R2),
+        PadHint(PadButton.L1, "Pestañas", also = PadButton.R1),
+    )
+    destination.hasRoute(LibraryRoute::class) -> listOf(
         PadHint(PadButton.A, "Abrir"),
         PadHint(PadButton.X, "Favorito"),
         PadHint(PadButton.Y, "Buscar"),
@@ -334,36 +334,42 @@ private fun TopBar(
     tabs: List<TopTab>,
     currentTab: Int,
     onSelect: (Int) -> Unit,
-    selectedFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val gamepad = LocalGamepadActive.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Teléfono en horizontal: logo corto y datos más juntos para que quepan todas las pestañas.
+    val compact = maxWidth < 1000.dp
+    val side = if (compact) 20.dp else 32.dp
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = 4.dp),
+            .padding(start = side, end = side, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "NEXUS",
+            if (compact) "N" else "NEXUS",
             style = MaterialTheme.typography.titleLarge.copy(
                 brush = Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan)),
                 fontWeight = FontWeight.Black,
                 letterSpacing = 4.sp,
             ),
             maxLines = 1,
-            modifier = Modifier.padding(end = 20.dp),
+            modifier = Modifier.padding(end = if (compact) 14.dp else 20.dp),
         )
-        if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 6.dp))
-        TabStrip(tabs, currentTab, onSelect, selectedFocus, Modifier.weight(1f))
-        if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 6.dp, end = 16.dp))
-        StatusHud()
+        // LB/RB van pegados a las pestañas y en tamaño pequeño para no quitarles espacio.
+        val glyph = if (compact) 18.dp else 22.dp
+        if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 4.dp), size = glyph)
+        TabStrip(tabs, currentTab, onSelect, compact, Modifier.weight(1f))
+        if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 4.dp, end = if (compact) 10.dp else 14.dp), size = glyph)
+        StatusHud(compact)
+    }
     }
 }
 
 /** Pestañas con un subrayado de neón que se desliza hasta la elegida. */
 @Composable
-private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit, selectedFocus: FocusRequester, modifier: Modifier) {
+private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit, compact: Boolean, modifier: Modifier) {
     val density = LocalDensity.current
     val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val target = bounds[currentTab]
@@ -371,17 +377,17 @@ private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Uni
     val indicatorW by animateDpAsState(target?.second ?: 0.dp, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "tabW")
 
     Box(modifier.horizontalScroll(rememberScrollState())) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp)) {
             tabs.forEachIndexed { i, tab ->
                 TabItem(
                     label = tab.label,
                     selected = i == currentTab,
                     onClick = { onSelect(i) },
+                    compact = compact,
                     modifier = Modifier
                         .onPlaced { c ->
                             with(density) { bounds[i] = c.positionInParent().x.toDp() to c.size.width.toDp() }
-                        }
-                        .then(if (i == currentTab) Modifier.focusRequester(selectedFocus) else Modifier),
+                        },
                 )
             }
         }
@@ -400,7 +406,7 @@ private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Uni
 }
 
 @Composable
-private fun TabItem(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun TabItem(label: String, selected: Boolean, onClick: () -> Unit, compact: Boolean, modifier: Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     // La fila de pestañas se desplaza para que la activa (p. ej. tras L1/R1) siempre se vea.
@@ -416,7 +422,8 @@ private fun TabItem(label: String, selected: Boolean, onClick: () -> Unit, modif
     )
     Text(
         text = label,
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold),
+        style = (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+            .copy(fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold),
         color = color,
         maxLines = 1,
         softWrap = false,
@@ -425,24 +432,67 @@ private fun TabItem(label: String, selected: Boolean, onClick: () -> Unit, modif
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) NexusColors.SurfaceHigh.copy(alpha = 0.8f) else Color.Transparent)
             .then(if (focused) Modifier.border(1.dp, NexusColors.Glow.copy(alpha = 0.6f), RoundedCornerShape(10.dp)) else Modifier)
+            // Con mando las pestañas se cambian con LB/RB (L1/R1): el foco nunca se queda en ellas.
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 9.dp else 14.dp, vertical = 10.dp),
     )
 }
 
 /** Hora y batería: la app va a pantalla completa, así que las muestra ella misma. */
+/** RAM en uso, temperatura, batería y hora: la app va a pantalla completa, así que los muestra ella. */
 @Composable
-private fun StatusHud() {
+private fun StatusHud(compact: Boolean) {
     val battery = rememberBattery()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        battery?.let { (level, charging) ->
+    val ram = rememberRamUsage()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)) {
+        ram?.let { HudStat("RAM", "$it%", if (it >= 85) NexusColors.Danger else NexusColors.TextSecondary) }
+        battery?.tempC?.let { t ->
+            HudStat("TEMP", "$t°", when {
+                t >= 42 -> NexusColors.Danger
+                t >= 38 -> NexusColors.PadY
+                else -> NexusColors.TextSecondary
+            })
+        }
+        battery?.let { b ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BatteryIcon(level, charging)
-                Text("$level%", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary)
+                BatteryIcon(b.level, b.charging)
+                if (!compact) Text("${b.level}%", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary)
             }
         }
-        Text(rememberClock(), style = MaterialTheme.typography.titleMedium, color = NexusColors.TextPrimary)
+        Text(
+            rememberClock(),
+            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            color = NexusColors.TextPrimary,
+            maxLines = 1,
+        )
     }
+}
+
+/** Dato pequeño de la barra: etiqueta tenue arriba y valor debajo. */
+@Composable
+private fun HudStat(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+    }
+}
+
+/** Porcentaje de RAM en uso del teléfono, actualizado cada 5 segundos. */
+@Composable
+private fun rememberRamUsage(): Int? {
+    val context = LocalContext.current
+    var usage by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(context) {
+        val am = context.getSystemService(ActivityManager::class.java) ?: return@LaunchedEffect
+        val info = ActivityManager.MemoryInfo()
+        while (true) {
+            am.getMemoryInfo(info)
+            if (info.totalMem > 0) usage = ((info.totalMem - info.availMem) * 100 / info.totalMem).toInt()
+            delay(5_000)
+        }
+    }
+    return usage
 }
 
 @Composable
@@ -484,19 +534,26 @@ private fun rememberClock(): String {
     return remember(now, pattern) { SimpleDateFormat(pattern, Locale.getDefault()).format(Date(now)) }
 }
 
-/** Nivel de batería (0–100) y si está cargando; null hasta la primera lectura. */
+private data class BatteryState(val level: Int, val charging: Boolean, val tempC: Int?)
+
+/** Nivel de batería (0–100), si está cargando y su temperatura; null hasta la primera lectura. */
 @Composable
-private fun rememberBattery(): Pair<Int, Boolean>? {
+private fun rememberBattery(): BatteryState? {
     val context = LocalContext.current
-    var state by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var state by remember { mutableStateOf<BatteryState?>(null) }
     DisposableEffect(context) {
         fun read(intent: Intent) {
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             if (level >= 0 && scale > 0) {
-                state = (level * 100 / scale) to
-                    (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+                // La temperatura llega en décimas de grado; es la mejor referencia de calor disponible sin root.
+                val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+                state = BatteryState(
+                    level = level * 100 / scale,
+                    charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
+                    tempC = if (temp == Int.MIN_VALUE) null else temp / 10,
+                )
             }
         }
         val receiver = object : BroadcastReceiver() {

@@ -1,5 +1,9 @@
 package dev.nexus.library.ui.home
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.draw.blur
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -95,31 +99,67 @@ private fun WideGameTile(game: Game, width: Dp, onClick: () -> Unit, onFocused: 
             .border((1 + focus).dp, if (focused) NexusColors.Glow else Color.White.copy(alpha = 0.08f), TileShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
-        val art = game.heroUrl ?: game.coverUrl
-        if (art != null) {
-            AsyncImage(
-                model = art,
+        // Fondo: el banner del juego (o su carátula difuminada); delante, la carátula pequeña de pie.
+        when {
+            game.heroUrl != null -> AsyncImage(
+                model = game.heroUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alignment = if (game.heroUrl != null) Alignment.Center else Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.92f))))
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                game.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = NexusColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            game.coverUrl != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> AsyncImage(
+                model = game.coverUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.6f,
+                modifier = Modifier.fillMaxSize().blur(24.dp),
             )
-            val details = listOfNotNull(
-                formatPlayTime(game.totalPlayTimeMs),
-                game.lastPlayedAt?.let { relativeTimeEs(it, now) },
-            ).joinToString(" · ")
-            if (details.isNotEmpty()) {
-                Text(details, style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary, maxLines = 1)
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to NexusColors.Void.copy(alpha = 0.55f), 1f to NexusColors.Void.copy(alpha = 0.85f))))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(2f / 3f)
+                    .shadow(10.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.9f), NexusColors.Surface))),
+            ) {
+                if (game.coverUrl != null) {
+                    AsyncImage(
+                        model = game.coverUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                Text(
+                    game.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = NexusColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                formatPlayTime(game.totalPlayTimeMs)?.let {
+                    Text("⏱ $it", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary, maxLines = 1)
+                }
+                game.lastPlayedAt?.let {
+                    Text(relativeTimeEs(it, now), style = MaterialTheme.typography.labelMedium, color = NexusColors.TextMuted, maxLines = 1)
+                }
             }
         }
     }

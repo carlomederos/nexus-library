@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
     // Muchos mandos mandan L2/R2 solo como gatillos analógicos: se convierten en un “clic” al pasar la mitad.
     private var leftTriggerDown = false
     private var rightTriggerDown = false
+    private var rightStick = 0
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (Gamepad.isFromGamepad(event.source)) {
@@ -119,6 +120,16 @@ class MainActivity : ComponentActivity() {
             val right = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
             if (left > 0.5f && !leftTriggerDown) commands.tryEmit(ShellCommand.SMALLER_COVERS)
             if (right > 0.5f && !rightTriggerDown) commands.tryEmit(ShellCommand.BIGGER_COVERS)
+            // Palanca derecha a los lados: pasar el carrusel de Inicio (un paso por empujón).
+            val stickX = event.getAxisValue(MotionEvent.AXIS_Z)
+            if (stickX > 0.6f && rightStick <= 0) commands.tryEmit(ShellCommand.CAROUSEL_NEXT)
+            if (stickX < -0.6f && rightStick >= 0) commands.tryEmit(ShellCommand.CAROUSEL_PREV)
+            rightStick = when {
+                stickX > 0.6f -> 1
+                stickX < -0.6f -> -1
+                kotlin.math.abs(stickX) < 0.3f -> 0
+                else -> rightStick
+            }
             if (left > 0.5f) leftTriggerDown = true else if (left < 0.2f) leftTriggerDown = false
             if (right > 0.5f) rightTriggerDown = true else if (right < 0.2f) rightTriggerDown = false
         }

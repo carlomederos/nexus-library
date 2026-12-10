@@ -31,9 +31,19 @@ import kotlin.math.max
 fun NexusBackground(
     accent: Color = NexusColors.Accent,
     modifier: Modifier = Modifier,
+    animated: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val animatedAccent by animateColorAsState(accent, animationSpec = tween(900), label = "bgAccent")
+    Box(modifier.fillMaxSize().background(NexusColors.Background)) {
+        // Sin animación (fondo liso, imagen o video) no queda nada redibujándose en bucle: ahorra batería.
+        if (animated) AuroraLayer(animatedAccent) else StaticLayer(animatedAccent)
+        content()
+    }
+}
+
+@Composable
+private fun AuroraLayer(accent: Color) {
     val transition = rememberInfiniteTransition(label = "background")
     val drift by transition.animateFloat(
         0f, 1f, infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift",
@@ -42,16 +52,15 @@ fun NexusBackground(
         0f, 1f, infiniteRepeatable(tween(4_000, easing = LinearEasing)), label = "gridTravel",
     )
     Box(
-        modifier = modifier
+        Modifier
             .fillMaxSize()
-            .background(NexusColors.Background)
             .drawBehind {
                 val w = size.width
                 val h = size.height
                 val reach = max(w, h)
                 drawRect(
                     Brush.radialGradient(
-                        listOf(animatedAccent.copy(alpha = 0.42f), Color.Transparent),
+                        listOf(accent.copy(alpha = 0.42f), Color.Transparent),
                         center = Offset(w * (0.08f + 0.3f * drift), h * (0.02f + 0.12f * drift)),
                         radius = reach * 0.62f,
                     ),
@@ -63,10 +72,27 @@ fun NexusBackground(
                         radius = reach * 0.5f,
                     ),
                 )
-                drawPerspectiveGrid(animatedAccent, travel)
+                drawPerspectiveGrid(accent, travel)
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.75f)))
             },
-        content = content,
+    )
+}
+
+/** Fondo oscuro con un brillo suave y quieto del color del juego. */
+@Composable
+private fun StaticLayer(accent: Color) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(accent.copy(alpha = 0.18f), Color.Transparent),
+                        center = Offset(size.width * 0.15f, 0f),
+                        radius = max(size.width, size.height) * 0.6f,
+                    ),
+                )
+            },
     )
 }
 
