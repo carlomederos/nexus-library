@@ -1,41 +1,106 @@
 package dev.nexus.library.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.nexus.library.core.data.repository.GameRepository
 import dev.nexus.library.core.designsystem.component.GameCard
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
+import dev.nexus.library.core.designsystem.theme.NexusColors
 
-@HiltViewModel
-class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewModel() {
-    val games = repository.observeLibrary()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+@Composable
+fun LibraryScreen(
+    onOpenGame: (String) -> Unit,
+    onAddApp: () -> Unit,
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { Chip("Todos", state.filter == LibraryFilter.All) { viewModel.setFilter(LibraryFilter.All) } }
+            item { Chip("Favoritos", state.filter == LibraryFilter.Favorites) { viewModel.setFilter(LibraryFilter.Favorites) } }
+            state.platforms.forEach { platform ->
+                item(key = platform.id) {
+                    val f = LibraryFilter.ByPlatform(platform.id)
+                    Chip(platform.shortName, state.filter == f) { viewModel.setFilter(f) }
+                }
+            }
+            item { Chip("Ocultos", state.filter == LibraryFilter.Hidden) { viewModel.setFilter(LibraryFilter.Hidden) } }
+            item {
+                AssistChip(
+                    onClick = onAddApp,
+                    label = { Text("+ Agregar app") },
+                    colors = AssistChipDefaults.assistChipColors(labelColor = NexusColors.Glow),
+                )
+            }
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LibrarySort.entries.forEach { sort ->
+                item { Chip(sort.label, state.sort == sort, small = true) { viewModel.setSort(sort) } }
+            }
+        }
+
+        if (state.games.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (state.filter == LibraryFilter.All) "Aún no hay juegos. Usa “+ Agregar app” para sumar uno."
+                    else "No hay juegos con este filtro.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = NexusColors.TextSecondary,
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(140.dp),
+                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 16.dp, bottom = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                items(state.games, key = { it.id }) { game ->
+                    GameCard(game = game, onClick = { onOpenGame(game.id) })
+                }
+            }
+        }
+    }
 }
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
-    val games by viewModel.games.collectAsStateWithLifecycle()
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        contentPadding = PaddingValues(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        items(games, key = { it.id }) { game ->
-            GameCard(game = game, onClick = { /* Fase 1: ficha del juego */ })
-        }
-    }
+private fun Chip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(label, style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = NexusColors.TextPrimary,
+            selectedLabelColor = NexusColors.Void,
+            labelColor = NexusColors.TextSecondary,
+        ),
+    )
 }

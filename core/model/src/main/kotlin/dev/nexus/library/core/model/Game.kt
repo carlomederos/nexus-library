@@ -14,6 +14,8 @@ data class Game(
     val dominantColor: Int? = null,
     val isFavorite: Boolean = false,
     val isHidden: Boolean = false,
+    /** Solo juegos nativos: false si la app se desinstaló (se conservan favoritos y tiempo jugado). */
+    val isInstalled: Boolean = true,
     val addedAt: Long = 0L,
     val lastPlayedAt: Long? = null,
     val totalPlayTimeMs: Long = 0L,

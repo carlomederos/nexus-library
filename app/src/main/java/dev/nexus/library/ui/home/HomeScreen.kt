@@ -1,10 +1,19 @@
 package dev.nexus.library.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import dev.nexus.library.ui.common.CollectMessages
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,10 +48,17 @@ import dev.nexus.library.core.model.Platform
 @Composable
 fun HomeScreen(
     onAccentChange: (Color) -> Unit,
+    onOpenGame: (String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeContent(state = state, onAccentChange = onAccentChange, onGameClick = { /* Fase 1: lanzar juego */ })
+    CollectMessages(viewModel.messages)
+    HomeContent(
+        state = state,
+        onAccentChange = onAccentChange,
+        onGameClick = { onOpenGame(it.id) },
+        onPlay = viewModel::play,
+    )
 }
 
 @Composable
@@ -50,6 +66,7 @@ internal fun HomeContent(
     state: HomeUiState,
     onAccentChange: (Color) -> Unit,
     onGameClick: (Game) -> Unit,
+    onPlay: (Game) -> Unit,
 ) {
     when (state) {
         HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -60,7 +77,7 @@ internal fun HomeContent(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
-            item { Hero(state.hero, onPlay = { onGameClick(state.hero) }) }
+            item { Hero(state.hero, onPlay = { onPlay(state.hero) }, onDetails = { onGameClick(state.hero) }) }
             items(state.shelves, key = { it.title }) { shelf ->
                 Shelf(
                     title = shelf.title,
@@ -74,27 +91,63 @@ internal fun HomeContent(
 }
 
 @Composable
-private fun Hero(game: Game, onPlay: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PlatformBadge(Platform.byId(game.platformId)?.name ?: game.platformId)
-        Text(game.title, style = MaterialTheme.typography.displayMedium, color = NexusColors.TextPrimary)
-        if (game.totalPlayTimeMs > 0) {
-            Text(
-                "${game.totalPlayTimeMs / 3_600_000} h jugadas",
-                style = MaterialTheme.typography.bodyLarge,
-                color = NexusColors.TextSecondary,
+private fun Hero(game: Game, onPlay: () -> Unit, onDetails: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(260.dp)) {
+        if (game.heroUrl != null) {
+            AsyncImage(
+                model = game.heroUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(20.dp)),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to NexusColors.Void.copy(alpha = 0.9f),
+                            0.7f to Color.Transparent,
+                        ),
+                    ),
             )
         }
-        Spacer(Modifier.height(4.dp))
-        Button(
-            onClick = onPlay,
-            colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
-            contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 40.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("JUGAR", style = MaterialTheme.typography.labelLarge)
+            PlatformBadge(Platform.byId(game.platformId)?.name ?: game.platformId)
+            if (game.logoUrl != null) {
+                AsyncImage(
+                    model = game.logoUrl,
+                    contentDescription = game.title,
+                    modifier = Modifier.height(72.dp).widthIn(max = 320.dp),
+                )
+            } else {
+                Text(
+                    game.title,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = NexusColors.TextPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onPlay,
+                    colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
+                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 14.dp),
+                ) {
+                    Text("JUGAR", style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(onClick = onDetails, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)) {
+                    Text("DETALLES", style = MaterialTheme.typography.labelLarge, color = NexusColors.TextPrimary)
+                }
+            }
         }
     }
 }
@@ -109,7 +162,7 @@ private fun EmptyLibrary() {
         ) {
             Text("Tu biblioteca está vacía", style = MaterialTheme.typography.headlineMedium, color = NexusColors.TextPrimary)
             Text(
-                "Pronto podrás escanear los juegos instalados y tus carpetas de ROMs para llenarla automáticamente.",
+                "No encontramos juegos instalados. Puedes agregar cualquier app como juego desde Biblioteca → “+ Agregar app”. Las ROMs de emuladores llegarán pronto.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = NexusColors.TextSecondary,
                 textAlign = TextAlign.Center,
@@ -135,6 +188,7 @@ private fun HomePreview() {
                 state = HomeViewModel.buildState(previewGames, previewGames.take(2)),
                 onAccentChange = {},
                 onGameClick = {},
+                onPlay = {},
             )
         }
     }

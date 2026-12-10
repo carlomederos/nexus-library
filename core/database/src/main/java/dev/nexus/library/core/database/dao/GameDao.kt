@@ -9,24 +9,58 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface GameDao {
-    @Query("SELECT * FROM games WHERE isHidden = 0 ORDER BY title COLLATE NOCASE")
+    /** Biblioteca visible: no ocultos y (si son nativos) instalados. */
+    @Query("SELECT * FROM games WHERE isHidden = 0 AND isInstalled = 1 ORDER BY title COLLATE NOCASE")
     fun observeVisible(): Flow<List<GameEntity>>
 
-    @Query("SELECT * FROM games WHERE isHidden = 0 AND lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM games WHERE isInstalled = 1 ORDER BY title COLLATE NOCASE")
+    fun observeAllInstalled(): Flow<List<GameEntity>>
+
+    @Query(
+        "SELECT * FROM games WHERE isHidden = 0 AND isInstalled = 1 AND lastPlayedAt IS NOT NULL " +
+            "ORDER BY lastPlayedAt DESC LIMIT :limit",
+    )
     fun observeRecentlyPlayed(limit: Int): Flow<List<GameEntity>>
 
     @Query("SELECT * FROM games WHERE id = :id")
     fun observeById(id: String): Flow<GameEntity?>
 
+    @Query("SELECT * FROM games WHERE id = :id")
+    suspend fun getById(id: String): GameEntity?
+
     /** Inserta solo los juegos nuevos; los existentes conservan favoritos, tiempo jugado, etc. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(games: List<GameEntity>)
 
+    @Query("SELECT packageName FROM games WHERE type = 'NATIVE' AND packageName IS NOT NULL")
+    suspend fun nativePackages(): List<String>
+
+    @Query("UPDATE games SET isInstalled = :installed WHERE type = 'NATIVE' AND packageName IN (:packages)")
+    suspend fun setInstalled(packages: List<String>, installed: Boolean)
+
     @Query("UPDATE games SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean)
 
+    @Query("UPDATE games SET isHidden = :hidden WHERE id = :id")
+    suspend fun setHidden(id: String, hidden: Boolean)
+
     @Query("UPDATE games SET lastPlayedAt = :timestamp WHERE id = :id")
     suspend fun markPlayed(id: String, timestamp: Long)
+
+    @Query("SELECT * FROM games WHERE isInstalled = 1 AND coverUrl IS NULL AND artworkCheckedAt IS NULL")
+    suspend fun gamesNeedingArtwork(): List<GameEntity>
+
+    @Query(
+        "UPDATE games SET coverUrl = COALESCE(:cover, coverUrl), heroUrl = COALESCE(:hero, heroUrl), " +
+            "logoUrl = COALESCE(:logo, logoUrl), artworkCheckedAt = :checkedAt WHERE id = :id",
+    )
+    suspend fun updateArtwork(id: String, cover: String?, hero: String?, logo: String?, checkedAt: Long)
+
+    @Query("UPDATE games SET coverUrl = NULL, heroUrl = NULL, logoUrl = NULL, artworkCheckedAt = NULL WHERE id = :id")
+    suspend fun clearArtwork(id: String)
+
+    @Query("UPDATE games SET artworkCheckedAt = NULL WHERE coverUrl IS NULL")
+    suspend fun resetMissingArtworkChecks()
 
     @Query("DELETE FROM games WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)

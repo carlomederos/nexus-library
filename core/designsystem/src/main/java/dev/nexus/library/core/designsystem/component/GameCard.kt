@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.nexus.library.core.designsystem.image.AppIcon
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.core.designsystem.theme.NexusTheme
 import dev.nexus.library.core.model.Game
@@ -55,6 +57,7 @@ fun GameCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 140.dp,
+    showTitle: Boolean = true,
     onFocused: (Game) -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -99,7 +102,7 @@ fun GameCard(
                 PlaceholderCover(game)
             }
         }
-        Text(
+        if (showTitle) Text(
             text = game.title,
             style = MaterialTheme.typography.bodyMedium,
             color = if (focused) NexusColors.TextPrimary else NexusColors.TextSecondary,
@@ -110,23 +113,33 @@ fun GameCard(
     }
 }
 
-/** Carátula generada cuando aún no se descargó la real. */
+/** Carátula generada cuando aún no se descargó la real: color del juego + su ícono. */
 @Composable
 private fun PlaceholderCover(game: Game) {
     val base = game.dominantColor?.let { Color(it) } ?: NexusColors.Accent
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(base.copy(alpha = 0.9f), NexusColors.SurfaceHigh))),
+            .background(
+                Brush.verticalGradient(
+                    0f to base.copy(alpha = 0.95f),
+                    0.65f to base.copy(alpha = 0.45f).compositeOver(NexusColors.SurfaceHigh),
+                    1f to NexusColors.Surface,
+                ),
+            ),
     ) {
-        Text(
-            text = game.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = NexusColors.TextPrimary,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-        )
+        if (game.packageName != null) {
+            AsyncImage(
+                model = AppIcon(game.packageName!!),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                                        .fillMaxWidth(0.5f)
+                    .aspectRatio(1f)
+                    .shadow(12.dp, RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(22.dp)),
+            )
+        }
         PlatformBadge(
             text = Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase(),
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),

@@ -1,5 +1,6 @@
 package dev.nexus.library.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -35,6 +36,9 @@ data class GameEntity(
     val lastPlayedAt: Long?,
     val totalPlayTimeMs: Long,
     val boosterProfileId: String?,
+    @ColumnInfo(defaultValue = "1") val isInstalled: Boolean = true,
+    /** Cuándo se buscó carátula por última vez (null = nunca). Evita repetir búsquedas sin resultado. */
+    val artworkCheckedAt: Long? = null,
 )
 
 fun GameEntity.asModel() = Game(
@@ -50,6 +54,7 @@ fun GameEntity.asModel() = Game(
     dominantColor = dominantColor,
     isFavorite = isFavorite,
     isHidden = isHidden,
+    isInstalled = isInstalled,
     addedAt = addedAt,
     lastPlayedAt = lastPlayedAt,
     totalPlayTimeMs = totalPlayTimeMs,
@@ -80,4 +85,5 @@ fun Game.asEntity() = GameEntity(
     lastPlayedAt = lastPlayedAt,
     totalPlayTimeMs = totalPlayTimeMs,
     boosterProfileId = null,
+    isInstalled = isInstalled,
 )

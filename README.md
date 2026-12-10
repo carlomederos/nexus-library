@@ -9,11 +9,14 @@ El plan completo está en [PLAN.md](PLAN.md).
 
 | Módulo | Contenido |
 |---|---|
-| `:app` | Activity, navegación, pantallas (Inicio, Biblioteca, Ajustes) |
+| `:app` | Activity, navegación, pantallas (Inicio, Biblioteca, Ficha, Agregar app, Ajustes), WorkManager |
 | `:core:model` | Modelos de dominio puros (Kotlin/JVM) |
 | `:core:designsystem` | Tema y componentes Compose (GameCard, Shelf, NexusBackground) |
 | `:core:database` | Room: entidades, DAOs, módulo Hilt |
-| `:core:data` | Repositorios |
+| `:core:data` | Repositorios, sincronización de la biblioteca, carátulas, preferencias |
+| `:core:network` | Cliente de SteamGridDB (Ktor) |
+| `:scanner:android` | Detección y clasificación de apps instaladas (juego / emulador / otra) |
+| `:launcher` | Abre los juegos |
 
 ## Compilar
 

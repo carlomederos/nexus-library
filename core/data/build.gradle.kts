@@ -19,6 +19,9 @@ android {
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:database"))
+    implementation(project(":core:network"))
+    api(project(":scanner:android"))
+    implementation(libs.androidx.datastore.preferences)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

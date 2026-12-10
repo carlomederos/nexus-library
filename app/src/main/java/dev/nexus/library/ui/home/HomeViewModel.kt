@@ -6,6 +6,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.core.data.repository.GameRepository
 import dev.nexus.library.core.model.Game
 import dev.nexus.library.core.model.Platform
+import dev.nexus.library.launcher.GameLauncher
+import dev.nexus.library.ui.common.userMessage
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,7 +28,15 @@ sealed interface HomeUiState {
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     repository: GameRepository,
+    private val launcher: GameLauncher,
 ) : ViewModel() {
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    fun play(game: Game) {
+        viewModelScope.launch { launcher.launch(game).userMessage()?.let { _messages.send(it) } }
+    }
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeLibrary(),
