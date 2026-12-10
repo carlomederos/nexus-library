@@ -98,7 +98,14 @@ fun FeaturedCarousel(
     modifier: Modifier = Modifier,
     onFocusEnter: () -> Unit = {},
 ) {
-    val pager = rememberPagerState { games.size }
+    // Carrusel circular: hay muchísimas páginas “virtuales” que repiten la lista; se empieza a la mitad, así que
+    // después del último juego sigue el primero (y antes del primero, el último) con la misma animación.
+    val count = games.size
+    val loop = count > 1
+    val virtualPages = if (loop) count * LOOP_LAPS else count
+    val startPage = if (loop) (virtualPages / 2).let { it - it % count } else 0
+    fun real(page: Int) = if (count == 0) 0 else page.mod(count)
+    val pager = rememberPagerState(initialPage = startPage) { virtualPages }
     // Con mando, todo el carrusel es UN solo punto de foco: así nunca se pierde al cambiar de juego.
     // ← → mueven entre Jugar, Detalles y el juego anterior/siguiente; A activa el botón marcado.
     val carouselFocus = remember { FocusRequester() }
@@ -111,10 +118,10 @@ fun FeaturedCarousel(
     val currentChange by rememberUpdatedState(onCurrentChange)
 
     LaunchedEffect(pager, games) {
-        snapshotFlow { pager.currentPage }.collect { games.getOrNull(it)?.let(currentChange) }
+        snapshotFlow { pager.currentPage }.collect { games.getOrNull(real(it))?.let(currentChange) }
     }
     fun goTo(target: Int) {
-        if (target !in games.indices) return
+        if (target !in 0 until virtualPages) return
         userTouched = true
         selectedButton = 0
         scope.launch { pager.animateScrollToPage(target, animationSpec = tween(420)) }
@@ -124,8 +131,8 @@ fun FeaturedCarousel(
     LaunchedEffect(commands, pager, games) {
         commands.collect { command ->
             when (command) {
-                ShellCommand.CAROUSEL_NEXT -> goTo((pager.targetPage + 1) % games.size)
-                ShellCommand.CAROUSEL_PREV -> goTo((pager.targetPage - 1 + games.size) % games.size)
+                ShellCommand.CAROUSEL_NEXT -> goTo(pager.targetPage + 1)
+                ShellCommand.CAROUSEL_PREV -> goTo(pager.targetPage - 1)
                 else -> Unit
             }
         }
@@ -142,7 +149,7 @@ fun FeaturedCarousel(
         if (focusInside || userTouched || games.size < 2) return@LaunchedEffect
         while (true) {
             delay(AUTO_ADVANCE_MS)
-            pager.animateScrollToPage((pager.currentPage + 1) % games.size, animationSpec = tween(750))
+            if (pager.currentPage + 1 < virtualPages) pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(750))
         }
     }
     val carouselKeys = Modifier.onPreviewKeyEvent { event ->
@@ -150,19 +157,19 @@ fun FeaturedCarousel(
         when (event.key) {
             Key.DirectionLeft -> {
                 if (down) {
-                    if (selectedButton == 1) selectedButton = 0 else if (pager.targetPage > 0) goTo(pager.targetPage - 1)
+                    if (selectedButton == 1) selectedButton = 0 else goTo(pager.targetPage - 1)
                 }
                 true
             }
             Key.DirectionRight -> {
                 if (down) {
-                    if (selectedButton == 0) selectedButton = 1 else if (pager.targetPage < games.lastIndex) goTo(pager.targetPage + 1)
+                    if (selectedButton == 0) selectedButton = 1 else goTo(pager.targetPage + 1)
                 }
                 true
             }
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.ButtonA -> {
                 if (event.type == KeyEventType.KeyUp) {
-                    games.getOrNull(pager.targetPage)?.let { if (selectedButton == 0) onPlay(it) else onOpen(it) }
+                    games.getOrNull(real(pager.targetPage))?.let { if (selectedButton == 0) onPlay(it) else onOpen(it) }
                 }
                 true
             }
@@ -181,7 +188,7 @@ fun FeaturedCarousel(
                 pageSpacing = 20.dp,
                 beyondViewportPageCount = 1,
                 snapPosition = SnapPosition.Center,
-                key = { games[it].id },
+                key = { "${games[real(it)].id}#$it" },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
@@ -196,7 +203,7 @@ fun FeaturedCarousel(
                     .then(carouselKeys)
                     .focusable(),
             ) { page ->
-                val game = games[page]
+                val game = games[real(page)]
                 val distance = ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                 FeaturedPage(
                     game = game,
@@ -219,8 +226,13 @@ fun FeaturedCarousel(
         if (games.size > 1) {
             PageIndicator(
                 count = games.size,
-                current = pager.currentPage,
-                onSelect = { scope.launch { userTouched = true; pager.animateScrollToPage(it) } },
+                current = real(pager.currentPage),
+                onSelect = { i ->
+                    scope.launch {
+                        userTouched = true
+                        pager.animateScrollToPage(pager.currentPage + (i - real(pager.currentPage)))
+                    }
+                },
                 modifier = Modifier.padding(top = 12.dp),
             )
         }
@@ -427,3 +439,6 @@ private fun PageIndicator(count: Int, current: Int, onSelect: (Int) -> Unit, mod
 }
 
 private const val MAX_DOTS = 9
+
+/** Vueltas virtuales del carrusel circular (en la práctica, no se llega al final). */
+private const val LOOP_LAPS = 1_000
