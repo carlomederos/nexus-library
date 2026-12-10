@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo provisional: rombo “N” con acento menta. Zona segura 66dp dentro de 108dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF7C5CFF"
+        android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
+    <path
+        android:fillColor="#FF0B0D13"
+        android:pathData="M54,33 L75,54 L54,75 L33,54 Z" />
+    <path
+        android:fillColor="#FF2EE6A6"
+        android:pathData="M45,64 L45,44 L49,44 L59,57 L59,44 L63,44 L63,64 L59,64 L49,51 L49,64 Z" />
+</vector>

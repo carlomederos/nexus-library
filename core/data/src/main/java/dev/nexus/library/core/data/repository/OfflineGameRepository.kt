@@ -1,0 +1,29 @@
+package dev.nexus.library.core.data.repository
+
+import dev.nexus.library.core.database.dao.GameDao
+import dev.nexus.library.core.database.entity.asEntity
+import dev.nexus.library.core.database.entity.asModel
+import dev.nexus.library.core.model.Game
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+/** Repositorio local (Room). Más adelante se sumarán los escáneres y el descargador de carátulas. */
+internal class OfflineGameRepository @Inject constructor(
+    private val gameDao: GameDao,
+) : GameRepository {
+    override fun observeLibrary(): Flow<List<Game>> =
+        gameDao.observeVisible().map { list -> list.map { it.asModel() } }
+
+    override fun observeRecentlyPlayed(limit: Int): Flow<List<Game>> =
+        gameDao.observeRecentlyPlayed(limit).map { list -> list.map { it.asModel() } }
+
+    override fun observeGame(id: String): Flow<Game?> =
+        gameDao.observeById(id).map { it?.asModel() }
+
+    override suspend fun addNew(games: List<Game>) = gameDao.insertIfAbsent(games.map { it.asEntity() })
+
+    override suspend fun setFavorite(id: String, favorite: Boolean) = gameDao.setFavorite(id, favorite)
+
+    override suspend fun markPlayed(id: String, timestamp: Long) = gameDao.markPlayed(id, timestamp)
+}

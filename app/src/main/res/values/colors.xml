@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nexus_background">#FF0B0D13</color>
+    <color name="nexus_accent">#FF7C5CFF</color>
+    <color name="nexus_glow">#FF2EE6A6</color>
+</resources>
