@@ -1,5 +1,6 @@
 package dev.nexus.library.booster
 
+import kotlinx.coroutines.flow.combine
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -72,6 +73,12 @@ class GameSessionService : Service() {
         if (settings.overlay && permissions.canDrawOverlays()) {
             overlay = SessionOverlay(this, session.gameTitle, music).also { it.show() }
         }
+        // La música se refleja en la burbuja en cuanto cambia (pausa, canción nueva, portada), sin esperar al ciclo.
+        val musicJob = scope.launch {
+            combine(music.playingFlow, music.track) { playing, track -> playing to track }.collect { (playing, track) ->
+                overlay?.updateMusic(playing, track?.title, track?.art)
+            }
+        }
         var lastSeenInGame = session.startedAt
         var warned = false
         while (scope.isActive) {
@@ -89,13 +96,13 @@ class GameSessionService : Service() {
 
             val stats = statsReader.read()
             overlay?.update(stats, now - session.startedAt)
-            overlay?.updateMusic(music.isPlaying(), music.track.value?.title, music.track.value?.art)
             if (settings.thermalWarning && stats.thermal.isConcerning && !warned && permissions.canPostNotifications()) {
                 warned = true
                 getSystemService(NotificationManager::class.java).notify(THERMAL_ID, thermalNotification(stats))
             }
             delay(POLL_MS)
         }
+        musicJob.cancel()
         stopSelf()
     }
 

@@ -70,10 +70,16 @@ class MusicControl @Inject constructor(
     init {
         val filter = IntentFilter().apply {
             addAction(SPOTIFY_METADATA)
+            addAction(SPOTIFY_PLAYBACK)
             addAction(LEGACY_METADATA)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
+                if (intent.action == SPOTIFY_PLAYBACK) {
+                    // Spotify avisa al instante si suena o se pausó; Android tarda en notarlo (fundido del audio).
+                    if (intent.hasExtra("playing")) assume(intent.getBooleanExtra("playing", false), 3_000)
+                    return
+                }
                 val title = intent.getStringExtra("track")?.takeIf { it.isNotBlank() } ?: return
                 val id = intent.getStringExtra("id")?.takeIf { intent.action == SPOTIFY_METADATA && it.startsWith("spotify:track:") }
                 val previous = _track.value
@@ -94,14 +100,25 @@ class MusicControl @Inject constructor(
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
-    /** ¿Está sonando música en alguna app? */
-    fun isPlaying(): Boolean = audio?.isMusicActive == true
+    // Tras pulsar un botón, Android sigue diciendo “sonando” mientras el audio se desvanece (~1 s). Durante un
+    // momento se da por buena la acción del usuario para que el icono cambie al instante.
+    @Volatile private var assumed = false
+    @Volatile private var assumedUntil = 0L
 
-    /** Revisado cada segundo; solo emite cuando cambia. */
+    private fun assume(playing: Boolean, forMs: Long) {
+        assumed = playing
+        assumedUntil = SystemClock.uptimeMillis() + forMs
+    }
+
+    /** ¿Está sonando música en alguna app? */
+    fun isPlaying(): Boolean =
+        if (SystemClock.uptimeMillis() < assumedUntil) assumed else audio?.isMusicActive == true
+
+    /** Revisado varias veces por segundo (es una consulta barata); solo emite cuando cambia. */
     val playingFlow: Flow<Boolean> = flow {
         while (true) {
             emit(isPlaying())
-            delay(1_000)
+            delay(300)
         }
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
@@ -140,11 +157,20 @@ class MusicControl @Inject constructor(
         }
     }
 
-    fun playPause() = mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    fun playPause() {
+        assume(!isPlaying(), 2_500)
+        mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    }
 
-    fun next() = mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    fun next() {
+        assume(true, 1_500)
+        mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    }
 
-    fun previous() = mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    fun previous() {
+        assume(true, 1_500)
+        mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    }
 
     private fun mediaKey(code: Int) {
         val now = SystemClock.uptimeMillis()
@@ -154,6 +180,7 @@ class MusicControl @Inject constructor(
 
     private companion object {
         const val SPOTIFY_METADATA = "com.spotify.music.metadatachanged"
+        const val SPOTIFY_PLAYBACK = "com.spotify.music.playbackstatechanged"
         const val LEGACY_METADATA = "com.android.music.metachanged"
     }
 }

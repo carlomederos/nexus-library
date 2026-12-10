@@ -1,5 +1,26 @@
 package dev.nexus.library.navigation
 
+import dev.nexus.library.booster.PlayPauseMorph
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
@@ -90,15 +111,24 @@ internal fun MusicChip(playing: Boolean, track: TrackInfo?, compact: Boolean, ac
                 .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         ) {
             NoteBadge(playing, 30.dp, track?.art)
-            track?.let {
-                Column(Modifier.widthIn(max = if (compact) 110.dp else 170.dp)) {
-                    Text(it.title, style = MaterialTheme.typography.labelMedium, color = NexusColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    it.artist?.let { artist ->
-                        Text(artist, style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Equalizer(playing, height = 14.dp)
+            // Canción nueva: el texto sube y se funde.
+            AnimatedContent(
+                targetState = track,
+                contentKey = { it?.title to it?.artist },
+                transitionSpec = { songChange() },
+                label = "chipSong",
+            ) { t ->
+                if (t != null) {
+                    Column(Modifier.widthIn(max = if (compact) 110.dp else 170.dp)) {
+                        Text(t.title, style = MaterialTheme.typography.labelMedium, color = NexusColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        t.artist?.let { artist ->
+                            Text(artist, style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
-            MediaIcon(if (playing) MediaKind.Pause else MediaKind.Play, NexusColors.TextPrimary, 14.dp)
+            PlayPauseIcon(playing, NexusColors.TextPrimary, 14.dp)
         }
         if (open) {
             val gap = with(LocalDensity.current) { 52.dp.roundToPx() }
@@ -134,13 +164,20 @@ private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicAction
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             NoteBadge(playing, 56.dp, track?.art)
-            Column(Modifier.weight(1f)) {
+            AnimatedContent(
+                targetState = track,
+                contentKey = { it?.title to it?.artist },
+                transitionSpec = { songChange() },
+                label = "panelSong",
+                modifier = Modifier.weight(1f),
+            ) { track ->
+            Column {
                 Text(
-                    track?.title ?: if (playing) "Sonando" else "Música en pausa",
+                    track?.title ?: "Música",
                     style = MaterialTheme.typography.titleMedium,
                     color = NexusColors.TextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
                 )
                 Text(
                     track?.let { listOfNotNull(it.artist, it.album).joinToString(" · ").ifEmpty { it.source } }
@@ -150,15 +187,21 @@ private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicAction
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                track?.let {
-                    Text("vía ${it.source}" + if (playing) "" else " · en pausa", style = MaterialTheme.typography.labelSmall, color = NexusColors.TextMuted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Equalizer(playing, height = 10.dp)
+                    Text(
+                        (track?.let { "vía ${it.source} · " } ?: "") + if (playing) "sonando" else "en pausa",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NexusColors.TextMuted,
+                    )
                 }
+            }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            RoundControl(MediaKind.Previous, primary = false, onClick = actions.previous)
-            RoundControl(if (playing) MediaKind.Pause else MediaKind.Play, primary = true, onClick = actions.playPause)
-            RoundControl(MediaKind.Next, primary = false, onClick = actions.next)
+            RoundControl(primary = false, onClick = actions.previous) { MediaIcon(MediaKind.Previous, NexusColors.TextPrimary, 16.dp) }
+            RoundControl(primary = true, onClick = actions.playPause) { PlayPauseIcon(playing, NexusColors.Void, 20.dp) }
+            RoundControl(primary = false, onClick = actions.next) { MediaIcon(MediaKind.Next, NexusColors.TextPrimary, 16.dp) }
         }
         if (track == null) {
             Text(
@@ -172,20 +215,73 @@ private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicAction
 }
 
 @Composable
-private fun RoundControl(kind: MediaKind, primary: Boolean, onClick: () -> Unit) {
+private fun RoundControl(primary: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val size = if (primary) 56.dp else 44.dp
+    // Al tocarlo se hunde un poco y rebota.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.86f else 1f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
             .background(
                 if (primary) Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan))
                 else Brush.linearGradient(listOf(NexusColors.SurfaceHigh, NexusColors.SurfaceHigh)),
             )
-            .clickable(onClick = onClick),
+            .clickable(interaction, indication = null, onClick = onClick),
     ) {
-        MediaIcon(kind, if (primary) NexusColors.Void else NexusColors.TextPrimary, if (primary) 20.dp else 16.dp)
+        icon()
+    }
+}
+
+private fun AnimatedContentTransitionScope<TrackInfo?>.songChange(): ContentTransform =
+    (slideInVertically(tween(260)) { it / 2 } + fadeIn(tween(260))) togetherWith
+        (slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(160))) using SizeTransform(clip = false)
+
+/** ▶ que se transforma en ❚❚ (y al revés) en vez de cambiar de golpe. */
+@Composable
+internal fun PlayPauseIcon(playing: Boolean, color: Color, size: Dp) {
+    val t by animateFloatAsState(if (playing) 1f else 0f, tween(240), label = "playPause")
+    val points = remember { FloatArray(16) }
+    val path = remember { Path() }
+    Canvas(Modifier.size(size)) {
+        val p = PlayPauseMorph.points(t, 0f, 0f, this.size.minDimension, points)
+        path.reset()
+        for (q in 0..1) {
+            val o = q * 8
+            path.moveTo(p[o], p[o + 1]); path.lineTo(p[o + 2], p[o + 3])
+            path.lineTo(p[o + 4], p[o + 5]); path.lineTo(p[o + 6], p[o + 7]); path.close()
+        }
+        drawPath(path, color)
+    }
+}
+
+/** Tres barritas que bailan mientras suena música y se quedan bajitas en pausa. */
+@Composable
+private fun Equalizer(playing: Boolean, height: Dp) {
+    val infinite = rememberInfiniteTransition(label = "eq")
+    val bars = listOf(380, 520, 300).map { ms ->
+        infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Reverse), label = "bar$ms")
+    }
+    val amount by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "eqOn")
+    Canvas(Modifier.size(width = height * 0.9f, height = height)) {
+        val barW = this.size.width / 5
+        bars.forEachIndexed { i, bar ->
+            val level = 0.25f + (bar.value - 0.25f) * amount
+            val h = this.size.height * level
+            drawRect(
+                NexusColors.Glow,
+                topLeft = Offset(i * barW * 2, this.size.height - h),
+                size = androidx.compose.ui.geometry.Size(barW, h),
+            )
+        }
     }
 }
 
@@ -193,26 +289,31 @@ private fun RoundControl(kind: MediaKind, primary: Boolean, onClick: () -> Unit)
 @Composable
 private fun NoteBadge(playing: Boolean, size: Dp, art: android.graphics.Bitmap? = null) {
     val image = remember(art) { art?.asImageBitmap() }
+    val start by animateColorAsState(if (playing) NexusColors.Glow else NexusColors.Accent, tween(400), label = "badgeA")
+    val end by animateColorAsState(if (playing) NexusColors.GlowCyan else NexusColors.SurfaceHigh, tween(400), label = "badgeB")
+    // En pausa la portada se encoge un poquito, como un disco que se detiene.
+    val scale by animateFloatAsState(if (playing) 1f else 0.92f, spring(stiffness = Spring.StiffnessLow), label = "badgeScale")
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(if (size > 40.dp) RoundedCornerShape(14.dp) else CircleShape)
-            .background(
-                Brush.linearGradient(
-                    if (playing) listOf(NexusColors.Glow, NexusColors.GlowCyan) else listOf(NexusColors.Accent, NexusColors.SurfaceHigh),
-                ),
-            ),
+            .background(Brush.linearGradient(listOf(start, end))),
     ) {
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
-        } else {
-            Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
+        Crossfade(image, animationSpec = tween(350), label = "art") { img ->
+            if (img != null) {
+                Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+            } else {
+                Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+                    Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
+                }
+            }
         }
     }
 }
 
-internal enum class MediaKind { Play, Pause, Next, Previous }
+internal enum class MediaKind { Next, Previous }
 
 /** Iconos multimedia dibujados (sin depender de emojis, que cambian según el teléfono). */
 @Composable
@@ -232,11 +333,6 @@ private fun DrawScope.drawMedia(kind: MediaKind, color: Color) {
         close()
     }
     when (kind) {
-        MediaKind.Play -> drawPath(triangle(w * 0.12f, w * 0.95f, true), color)
-        MediaKind.Pause -> {
-            drawRect(color, Offset(w * 0.12f, 0f), androidx.compose.ui.geometry.Size(w * 0.28f, h))
-            drawRect(color, Offset(w * 0.6f, 0f), androidx.compose.ui.geometry.Size(w * 0.28f, h))
-        }
         MediaKind.Next -> {
             drawPath(triangle(0f, w * 0.78f, true), color)
             drawRect(color, Offset(w * 0.8f, 0f), androidx.compose.ui.geometry.Size(w * 0.18f, h))

@@ -96,13 +96,15 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                                 }
                                 OverlayAction.PREVIOUS, OverlayAction.PLAY_PAUSE, OverlayAction.NEXT -> {
                                     card.touchMusic()
-                                    when (card.actionAt(e.x, e.y)) {
+                                    val tapped = card.actionAt(e.x, e.y)
+                                    card.pulse(tapped)
+                                    when (tapped) {
                                         OverlayAction.PREVIOUS -> music.previous()
                                         OverlayAction.NEXT -> music.next()
                                         else -> music.playPause()
                                     }
-                                    // La app de música tarda un instante en cambiar: se vuelve a leer en breve.
-                                    card.postDelayed({ card.setMusic(music.isPlaying(), music.track.value?.title, music.track.value?.art) }, 600)
+                                    // El icono cambia al instante; la canción nueva llega después por el servicio.
+                                    card.setMusic(music.isPlaying(), music.track.value?.title, music.track.value?.art)
                                 }
                                 null -> {
                                     card.mode = OverlayMode.COMPACT
@@ -143,6 +145,7 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
 
     fun update(stats: DeviceStats, elapsedMs: Long) {
         view?.update(stats, elapsedMs)
+        view?.syncAnimations()
     }
 
     fun updateMusic(playing: Boolean, title: String?, art: android.graphics.Bitmap?) {
@@ -187,6 +190,48 @@ private class OverlayView(context: Context, private val title: String) : View(co
     /** La fila de música solo se ve si algo suena (o sonó hace menos de 30 s, para poder reanudar). */
     private val showMusic get() = musicPlaying || System.currentTimeMillis() - musicActiveAt < MUSIC_GRACE_MS
 
+    // Animaciones: icono ▶↔❚❚, aparición del reproductor, fundido de la portada y “latido” del botón pulsado.
+    private var morph = 0f
+    private var reveal = 0f
+    private var artAlpha = 1f
+    private var pulseAction: OverlayAction? = null
+    private var pulseT = 1f
+    private val morphPoints = FloatArray(16)
+    private var morphAnim: ValueAnimator? = null
+    private var revealAnim: ValueAnimator? = null
+
+    private fun animate(from: Float, to: Float, ms: Long, update: (Float) -> Unit): ValueAnimator =
+        ValueAnimator.ofFloat(from, to).apply {
+            duration = ms
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { update(it.animatedValue as Float) }
+            start()
+        }
+
+    fun pulse(action: OverlayAction?) {
+        pulseAction = action ?: return
+        animate(0f, 1f, 260) { pulseT = it; invalidate() }
+    }
+
+    private var morphTarget = 0f
+    private var revealTarget = 0f
+
+    /** Arranca las animaciones si cambió lo que se debe ver (también al vencer los 30 s tras pausar). */
+    fun syncAnimations() {
+        val targetMorph = if (musicPlaying) 1f else 0f
+        if (targetMorph != morphTarget) {
+            morphTarget = targetMorph
+            morphAnim?.cancel()
+            morphAnim = animate(morph, targetMorph, 220) { morph = it; invalidate() }
+        }
+        val targetReveal = if (showMusic) 1f else 0f
+        if (targetReveal != revealTarget) {
+            revealTarget = targetReveal
+            revealAnim?.cancel()
+            revealAnim = animate(reveal, targetReveal, 280) { reveal = it; requestLayout(); invalidate() }
+        }
+    }
+
     fun touchMusic() {
         musicActiveAt = System.currentTimeMillis()
     }
@@ -197,12 +242,12 @@ private class OverlayView(context: Context, private val title: String) : View(co
     private val artPath = android.graphics.Path()
 
     fun setMusic(playing: Boolean, title: String?, art: android.graphics.Bitmap?) {
-        val wasShown = showMusic
+        if (art != null && art !== musicArt) animate(0f, 1f, 350) { artAlpha = it; invalidate() }
         musicArt = art
         if (playing) musicActiveAt = System.currentTimeMillis()
         musicPlaying = playing
         musicTitle = title
-        if (showMusic != wasShown) requestLayout()
+        syncAnimations()
         invalidate()
     }
     private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -241,7 +286,7 @@ private class OverlayView(context: Context, private val title: String) : View(co
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         when (mode) {
-            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(if (showMusic) 282f else 196f).toInt())
+            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), (196f + 86f * reveal).let(::px).toInt())
             OverlayMode.DOCKED -> setMeasuredDimension(px(16f).toInt(), px(56f).toInt())
             OverlayMode.COMPACT -> setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
         }
@@ -341,8 +386,9 @@ private class OverlayView(context: Context, private val title: String) : View(co
         button(canvas, homeButton, "⌂ Nexus", primary = true)
 
         // Mini reproductor abajo, solo si algo suena: portada, canción y anterior / pausa / siguiente.
-        if (showMusic) {
-            var my = top + px(30f) + px(12f)
+        if (reveal > 0.01f) {
+            val layer = canvas.saveLayerAlpha(0f, top + px(30f), w, height.toFloat(), (255 * reveal).toInt())
+            var my = top + px(30f) + px(12f) + px(10f) * (1f - reveal)
             fill.shader = null
             fill.color = 0xFF2A3042.toInt()
             canvas.drawRect(pad, my, w - pad, my + px(1f), fill)
@@ -355,6 +401,9 @@ private class OverlayView(context: Context, private val title: String) : View(co
             if (art != null) {
                 canvas.save()
                 canvas.clipPath(artPath)
+                fill.color = accent()
+                canvas.drawPath(artPath, fill)
+                artPaint.alpha = (255 * artAlpha).toInt()
                 canvas.drawBitmap(art, null, artRect, artPaint)
                 canvas.restore()
             } else {
@@ -366,7 +415,16 @@ private class OverlayView(context: Context, private val title: String) : View(co
             val maxText = w - pad - textX
             val song = TextUtils.ellipsize(musicTitle ?: "Música", android.text.TextPaint(titlePaint), maxText, TextUtils.TruncateAt.END).toString()
             canvas.drawText(song, textX, my + px(15f), titlePaint)
-            canvas.drawText(if (musicPlaying) "Sonando" else "En pausa", textX, my + px(31f), muted)
+            // Ecualizador: tres barras que bailan mientras suena; quietas y bajitas en pausa.
+            val now = android.os.SystemClock.uptimeMillis() / 1000f
+            fill.color = GLOW
+            for (i in 0 until 3) {
+                val level = if (musicPlaying) 0.35f + 0.65f * abs(kotlin.math.sin(now * (5f + i * 1.7f) + i)) else 0.25f
+                val bh = px(10f) * level
+                val bx = textX + i * px(4f)
+                canvas.drawRect(bx, my + px(31f) - bh, bx + px(2.5f), my + px(31f), fill)
+            }
+            canvas.drawText(if (musicPlaying) "Sonando" else "En pausa", textX + px(16f), my + px(31f), muted)
             my += artSize + px(8f)
 
             val size = px(30f)
@@ -374,16 +432,22 @@ private class OverlayView(context: Context, private val title: String) : View(co
             playButton.set(cx - size / 2, my, cx + size / 2, my + size)
             prevButton.set(playButton.left - px(18f) - size, my, playButton.left - px(18f), my + size)
             nextButton.set(playButton.right + px(18f), my, playButton.right + px(18f) + size, my + size)
-            mediaButton(canvas, prevButton, 'p')
-            mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
-            mediaButton(canvas, nextButton, 'n')
+            mediaButton(canvas, prevButton, 'p', OverlayAction.PREVIOUS)
+            mediaButton(canvas, playButton, 'y', OverlayAction.PLAY_PAUSE)
+            mediaButton(canvas, nextButton, 'n', OverlayAction.NEXT)
+            canvas.restoreToCount(layer)
+            if (musicPlaying && mode == OverlayMode.EXPANDED) postInvalidateOnAnimation()
         } else {
             prevButton.setEmpty(); playButton.setEmpty(); nextButton.setEmpty()
         }
     }
 
-    /** Botón redondo con icono: 'p' anterior, 'n' siguiente, 'y' reproducir, 'u' pausa. */
-    private fun mediaButton(canvas: Canvas, r: RectF, kind: Char) {
+    /** Botón redondo con icono: 'p' anterior, 'n' siguiente, 'y' reproducir/pausa (con transformación). */
+    private fun mediaButton(canvas: Canvas, r: RectF, kind: Char, action: OverlayAction) {
+        // “Latido” al pulsarlo: se encoge un poco y vuelve.
+        val squeeze = if (pulseAction == action && pulseT < 1f) 1f - 0.18f * kotlin.math.sin(Math.PI.toFloat() * pulseT) else 1f
+        canvas.save()
+        canvas.scale(squeeze, squeeze, r.centerX(), r.centerY())
         buttonPaint.shader = null
         buttonPaint.color = if (kind == 'y' || kind == 'u') GLOW else 0xFF1C2130.toInt()
         canvas.drawCircle(r.centerX(), r.centerY(), r.width() / 2, buttonPaint)
@@ -395,7 +459,12 @@ private class OverlayView(context: Context, private val title: String) : View(co
         iconPath.reset()
         when (kind) {
             'y' -> {
-                iconPath.moveTo(cx - s * 0.6f, cy - s); iconPath.lineTo(cx + s, cy); iconPath.lineTo(cx - s * 0.6f, cy + s); iconPath.close()
+                val p = PlayPauseMorph.points(morph, cx - s, cy - s, s * 2, morphPoints)
+                for (q in 0..1) {
+                    val o = q * 8
+                    iconPath.moveTo(p[o], p[o + 1]); iconPath.lineTo(p[o + 2], p[o + 3])
+                    iconPath.lineTo(p[o + 4], p[o + 5]); iconPath.lineTo(p[o + 6], p[o + 7]); iconPath.close()
+                }
                 canvas.drawPath(iconPath, fill)
             }
             'u' -> {
@@ -413,6 +482,7 @@ private class OverlayView(context: Context, private val title: String) : View(co
                 canvas.drawRect(cx - s, cy - s, cx - s * 0.55f, cy + s, fill)
             }
         }
+        canvas.restore()
     }
 
     private fun button(canvas: Canvas, r: RectF, label: String, primary: Boolean) {
