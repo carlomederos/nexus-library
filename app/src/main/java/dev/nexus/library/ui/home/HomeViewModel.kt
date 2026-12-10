@@ -72,18 +72,18 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
     companion object {
-        private const val FEATURED_MAX = 6
         private const val RECENT_MAX = 15
 
         fun buildState(library: List<Game>, recent: List<Game>): HomeUiState {
             if (library.isEmpty()) return HomeUiState.Empty
-            // Destacados: lo último que jugaste, tus favoritos, los que tienen arte grande y lo más nuevo.
+            // Carrusel con todos los juegos: primero lo último que jugaste, tus favoritos, los que tienen arte
+            // grande y luego el resto, del más nuevo al más viejo.
             val featured = (
                 recent.take(3) +
                     library.filter { it.isFavorite } +
                     library.filter { it.heroUrl != null } +
                     library.sortedByDescending { it.addedAt }
-                ).distinctBy { it.id }.take(FEATURED_MAX)
+                ).distinctBy { it.id }
 
             val shelves = buildList {
                 if (recent.isNotEmpty()) add(HomeShelf("Continuar jugando", recent, ShelfStyle.Wide))

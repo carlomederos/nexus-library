@@ -1,5 +1,7 @@
 package dev.nexus.library
 
+import android.view.WindowManager
+import android.os.Build
 import dev.nexus.library.ui.common.LocalRightStickY
 import androidx.compose.runtime.mutableFloatStateOf
 import dev.nexus.library.core.designsystem.component.PadStyle
@@ -53,6 +55,16 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        // Dibujar también en la zona de la cámara frontal (sin franja negra), en vertical y en horizontal.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         // Pantalla completa como en una consola: las barras del sistema aparecen deslizando desde el borde.
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

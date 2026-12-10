@@ -1,5 +1,6 @@
 package dev.nexus.library.ui.home
 
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.focusable
 import dev.nexus.library.core.designsystem.component.LocalGamepadActive
@@ -391,22 +392,38 @@ private fun CoverTile(game: Game, tint: Color, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PageIndicator(count: Int, current: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // Con muchos juegos solo se ven 9 puntos alrededor del actual (los de las orillas más chiquitos) y un contador.
+    val window = MAX_DOTS.coerceAtMost(count)
+    val first = (current - window / 2).coerceIn(0, count - window)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        repeat(count) { i ->
-            val selected = i == current
-            val width by animateDpAsState(if (selected) 30.dp else 8.dp, tween(300), label = "dot")
-            Box(
-                Modifier
-                    .width(width)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(
-                        if (selected) Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan))
-                        else Brush.horizontalGradient(listOf(NexusColors.Outline, NexusColors.Outline)),
-                    )
-                    .focusProperties { canFocus = false }
-                    .clickable { onSelect(i) },
+        for (i in first until first + window) {
+            key(i) {
+                val selected = i == current
+                val edge = count > MAX_DOTS && ((i == first && first > 0) || (i == first + window - 1 && i < count - 1))
+                val width by animateDpAsState(if (selected) 30.dp else if (edge) 4.dp else 8.dp, tween(300), label = "dot")
+                Box(
+                    Modifier
+                        .width(width)
+                        .height(if (edge) 4.dp else 6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(
+                            if (selected) Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan))
+                            else Brush.horizontalGradient(listOf(NexusColors.Outline, NexusColors.Outline)),
+                        )
+                        .focusProperties { canFocus = false }
+                        .clickable { onSelect(i) },
+                )
+            }
+        }
+        if (count > MAX_DOTS) {
+            Text(
+                "${current + 1} / $count",
+                style = MaterialTheme.typography.labelSmall,
+                color = NexusColors.TextMuted,
+                modifier = Modifier.padding(start = 4.dp),
             )
         }
     }
 }
+
+private const val MAX_DOTS = 9

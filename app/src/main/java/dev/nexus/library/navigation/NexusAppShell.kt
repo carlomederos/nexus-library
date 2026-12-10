@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -200,7 +199,6 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     musicPlaying = musicPlaying,
                     musicTrack = musicTrack,
                     musicActions = musicActions,
-                    modifier = Modifier.cutoutPadding(),
                 )
             }
             NavHost(
@@ -262,11 +260,12 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
 private const val NAV_MS = 320
 private const val TAB_MS = 420
 
-private fun Modifier.cutoutPadding() = displayCutoutPadding()
-
-/** Deja libre el hueco de la cámara en horizontal. */
+/**
+ * Contenedor de cada pantalla. La app ocupa toda la pantalla, también junto a la cámara frontal: las pantallas
+ * ya tienen sus márgenes laterales, así que el agujero de la cámara no tapa nada importante.
+ */
 @Composable
-private fun Inset(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().cutoutPadding()) { content() }
+private fun Inset(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) { content() }
 
 /** Entre pestañas la pantalla se desliza hacia el lado de la nueva; al abrir un juego, se acerca. */
 private val TabEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)

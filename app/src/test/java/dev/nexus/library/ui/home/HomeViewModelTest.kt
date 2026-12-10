@@ -27,11 +27,11 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun featuredIsCappedAtSix() {
-        val games = (1..10).map { game("g$it", "snes", added = it.toLong()) }
+    fun featuredIncludesEveryGame() {
+        val games = (1..40).map { game("g$it", "snes", added = it.toLong()) }
         val state = HomeViewModel.buildState(games, emptyList()) as HomeUiState.Ready
-        assertEquals(6, state.featured.size)
-        assertEquals("g10", state.featured.first().id)
+        assertEquals(40, state.featured.size)
+        assertEquals("g40", state.featured.first().id)
     }
 
     @Test
