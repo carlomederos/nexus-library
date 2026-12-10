@@ -57,6 +57,63 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Widgets de la pantalla de inicio: abre el juego tocado y se cierra (invisible). -->
+        <activity
+            android:name=".widget.WidgetLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Nexus.Transparent" />
+
+        <receiver
+            android:name=".widget.ContinueWidgetReceiver"
+            android:exported="true"
+            android:label="Continuar jugando">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_continue_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FavoritesWidgetReceiver"
+            android:exported="true"
+            android:label="Favoritos">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_favorites_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.StatusWidgetReceiver"
+            android:exported="true"
+            android:label="Estado del teléfono">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_status_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PlaytimeWidgetReceiver"
+            android:exported="true"
+            android:label="Tiempo de juego">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_playtime_info" />
+        </receiver>
+
         <!-- WorkManager se inicializa desde NexusApplication (Hilt), no automáticamente. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

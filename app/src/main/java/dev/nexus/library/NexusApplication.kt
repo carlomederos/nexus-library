@@ -10,12 +10,19 @@ import coil3.request.crossfade
 import dagger.hilt.android.HiltAndroidApp
 import dev.nexus.library.core.designsystem.image.AppIconFetcher
 import dev.nexus.library.core.designsystem.image.AppIconKeyer
+import dev.nexus.library.widget.WidgetRefresher
 import javax.inject.Inject
 
 @HiltAndroidApp
 class NexusApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var widgetRefresher: WidgetRefresher
+
+    override fun onCreate() {
+        super.onCreate()
+        widgetRefresher.start()
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()

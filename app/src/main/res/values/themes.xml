@@ -11,4 +11,10 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.Nexus</item>
     </style>
+
+    <!-- Pantalla invisible que abre juegos desde los widgets. -->
+    <style name="Theme.Nexus.Transparent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

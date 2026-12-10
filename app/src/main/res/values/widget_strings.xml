@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_continue_description">Tu último juego con un botón para volver a jugar.</string>
+    <string name="widget_favorites_description">Portadas de tus favoritos: toca una y empieza el juego.</string>
+    <string name="widget_status_description">Batería, temperatura y RAM del teléfono.</string>
+    <string name="widget_playtime_description">Horas jugadas esta semana y tu juego más jugado.</string>
+</resources>
