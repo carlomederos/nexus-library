@@ -1,5 +1,7 @@
 package dev.nexus.library.ui.home
 
+import androidx.compose.ui.draw.blur
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -40,7 +42,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -172,99 +173,122 @@ private fun FeaturedPage(
             .clickable(onClick = onOpen)
             .onFocusChanged { if (it.hasFocus) onFocused() },
     ) {
-        PageArt(game, tint)
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to NexusColors.Void.copy(alpha = 0.94f), 0.6f to NexusColors.Void.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.7f))))
+        PageBackdrop(game, tint)
+        // Velo para que el texto se lea sobre cualquier fondo.
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to NexusColors.Void.copy(alpha = 0.88f),
+                    0.55f to NexusColors.Void.copy(alpha = 0.45f),
+                    1f to NexusColors.Void.copy(alpha = 0.05f),
+                ),
+            ),
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to NexusColors.Void.copy(alpha = 0.75f))))
         Box(Modifier.fillMaxSize().border(1.5.dp, border, PageShape))
-        Column(
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+
+        // Estilo consola: la carátula de pie a la izquierda, la información a su lado y el arte grande de fondo.
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 26.dp),
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.62f)
-                .padding(start = 26.dp, bottom = if (compact) 16.dp else 24.dp, end = 8.dp),
+                .fillMaxSize()
+                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = if (compact) 18.dp else 24.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlatformBadge(Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase())
-                game.releaseYear?.let { PlatformBadge(it.toString()) }
-                formatPlayTime(game.totalPlayTimeMs)?.let {
-                    Text("$it jugadas", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary, maxLines = 1)
+            CoverTile(game, tint, Modifier.fillMaxHeight())
+            Column(
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlatformBadge(Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase())
+                    game.releaseYear?.let { PlatformBadge(it.toString()) }
+                    formatPlayTime(game.totalPlayTimeMs)?.let {
+                        Text("$it jugadas", style = MaterialTheme.typography.labelMedium, color = NexusColors.TextSecondary, maxLines = 1)
+                    }
                 }
-            }
-            if (game.logoUrl != null) {
-                AsyncImage(
-                    model = game.logoUrl,
-                    contentDescription = game.title,
-                    alignment = Alignment.CenterStart,
-                    modifier = Modifier.height(if (compact) 44.dp else 68.dp).widthIn(max = 300.dp),
-                )
-            } else {
-                Text(
-                    game.title,
-                    style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-                    color = NexusColors.TextPrimary,
-                    maxLines = if (compact) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            game.description?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NexusColors.TextSecondary,
-                    maxLines = if (compact) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
-                NexusButton("Jugar", onClick = onPlay, style = NexusButtonStyle.Primary, leading = "▶")
-                NexusButton("Detalles", onClick = onOpen)
+                if (game.logoUrl != null) {
+                    AsyncImage(
+                        model = game.logoUrl,
+                        contentDescription = game.title,
+                        alignment = Alignment.CenterStart,
+                        modifier = Modifier.height(if (compact) 44.dp else 68.dp).widthIn(max = 300.dp),
+                    )
+                } else {
+                    Text(
+                        game.title,
+                        style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                        color = NexusColors.TextPrimary,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                game.description?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NexusColors.TextSecondary,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 520.dp),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    NexusButton("Jugar", onClick = onPlay, style = NexusButtonStyle.Primary, leading = "▶")
+                    NexusButton("Detalles", onClick = onOpen)
+                }
             }
         }
     }
 }
 
-/** Arte de fondo: el banner del juego o, si no hay, su carátula de pie a la derecha sobre un degradado. */
+/** Fondo: el banner (hero) del juego; si no hay, su carátula difuminada; si tampoco, su color. */
 @Composable
-private fun PageArt(game: Game, tint: Color) {
-    if (game.heroUrl != null) {
-        AsyncImage(
+private fun PageBackdrop(game: Game, tint: Color) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), NexusColors.Surface, tint.copy(alpha = 0.25f)))))
+    when {
+        game.heroUrl != null -> AsyncImage(
             model = game.heroUrl,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        return
+        game.coverUrl != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> AsyncImage(
+            model = game.coverUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.7f,
+            modifier = Modifier.fillMaxSize().blur(28.dp),
+        )
     }
+}
+
+/** Carátula vertical pequeña (2:3), o una tarjeta con el sistema si aún no hay carátula. */
+@Composable
+private fun CoverTile(game: Game, tint: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.55f), NexusColors.Surface, tint.copy(alpha = 0.25f)))),
+        modifier
+            .aspectRatio(2f / 3f)
+            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.9f), NexusColors.Surface)))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
     ) {
-        val platform = Platform.byId(game.platformId)
         if (game.coverUrl != null) {
             AsyncImage(
                 model = game.coverUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 36.dp, top = 18.dp, bottom = 18.dp)
-                    .fillMaxHeight()
-                    .aspectRatio(2f / 3f)
-                    .rotate(4f)
-                    .shadow(20.dp, RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             Text(
-                platform?.shortName ?: game.platformId.uppercase(),
-                style = MaterialTheme.typography.displayLarge,
-                color = Color.White.copy(alpha = 0.10f),
+                Platform.byId(game.platformId)?.shortName ?: game.platformId.uppercase(),
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White.copy(alpha = 0.85f),
                 maxLines = 1,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 28.dp)
-                    .clearAndSetSemantics { },
+                modifier = Modifier.align(Alignment.Center).clearAndSetSemantics { },
             )
         }
     }

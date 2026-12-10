@@ -1,5 +1,12 @@
 package dev.nexus.library.navigation
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -142,6 +149,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
     val tabs = remember(launcherMode) { tabsFor(launcherMode) }
     val currentTab = backStack?.destination.tabIndex(tabs)
     var searchPending by remember { mutableStateOf(false) }
+    val tabBarFocus = remember { FocusRequester() }
+    var tabBarHasFocus by remember { mutableStateOf(false) }
     // Sistema elegido en Inicio: Biblioteca abre con ese filtro.
     var platformPending by remember { mutableStateOf<String?>(null) }
 
@@ -184,7 +193,15 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                TopBar(tabs, currentTab, onSelect = { goTo(tabs[it].route) }, Modifier.cutoutPadding())
+                TopBar(
+                    tabs,
+                    currentTab,
+                    onSelect = { goTo(tabs[it].route) },
+                    selectedFocus = tabBarFocus,
+                    modifier = Modifier
+                        .cutoutPadding()
+                        .onFocusChanged { tabBarHasFocus = it.hasFocus },
+                )
             }
             NavHost(
                 navController = navController,
@@ -192,8 +209,14 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 modifier = Modifier.weight(1f),
                 enterTransition = { enter(tabs) },
                 exitTransition = { exit(tabs) },
-                popEnterTransition = { fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS), initialScale = 1.04f) },
-                popExitTransition = { fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), targetScale = 0.94f) },
+                popEnterTransition = {
+                    if (initialState.destination.tabIndex(tabs) >= 0) enter(tabs)
+                    else fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS, easing = TabEasing), initialScale = 1.04f)
+                },
+                popExitTransition = {
+                    if (initialState.destination.tabIndex(tabs) >= 0) exit(tabs)
+                    else fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS, easing = TabEasing), targetScale = 0.94f)
+                },
             ) {
                 composable<HomeRoute> {
                     Inset {
@@ -232,11 +255,18 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 }
             }
         }
+        // B del mando en una pestaña que no es Inicio: primero sube el foco a las pestañas (como en las consolas)
+        // en lugar de saltar a Inicio de golpe. Un segundo B ya vuelve a Inicio. Va después del NavHost para
+        // tener prioridad sobre su propio “atrás”.
+        BackHandler(enabled = LocalGamepadActive.current && currentTab > 0 && !tabBarHasFocus) {
+            runCatching { tabBarFocus.requestFocus() }
+        }
         PadHintBar(hintsFor(backStack?.destination, isTab = currentTab >= 0), Modifier.align(Alignment.BottomCenter))
     }
 }
 
 private const val NAV_MS = 320
+private const val TAB_MS = 420
 
 private fun Modifier.cutoutPadding() = displayCutoutPadding()
 
@@ -245,13 +275,22 @@ private fun Modifier.cutoutPadding() = displayCutoutPadding()
 private fun Inset(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().cutoutPadding()) { content() }
 
 /** Entre pestañas la pantalla se desliza hacia el lado de la nueva; al abrir un juego, se acerca. */
+private val TabEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * Entre pestañas: la nueva entra deslizándose desde el lado hacia el que vas, con un leve zoom y un fundido
+ * que empieza cuando la anterior ya se fue (sin que se encimen). Al abrir una ficha: zoom hacia dentro.
+ */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(tabs: List<TopTab>): EnterTransition {
     val from = initialState.destination.tabIndex(tabs)
     val to = targetState.destination.tabIndex(tabs)
     return if (from >= 0 && to >= 0) {
-        fadeIn(tween(NAV_MS)) + slideInHorizontally(tween(NAV_MS)) { w -> if (to > from) w / 8 else -w / 8 }
+        val forward = to > from
+        fadeIn(tween(TAB_MS - 90, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+            slideInHorizontally(tween(TAB_MS, easing = TabEasing)) { w -> if (forward) w / 6 else -w / 6 } +
+            scaleIn(tween(TAB_MS, easing = TabEasing), initialScale = 0.97f)
     } else {
-        fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS), initialScale = 0.94f)
+        fadeIn(tween(NAV_MS)) + scaleIn(tween(NAV_MS, easing = TabEasing), initialScale = 0.94f)
     }
 }
 
@@ -259,9 +298,12 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(tabs: List<To
     val from = initialState.destination.tabIndex(tabs)
     val to = targetState.destination.tabIndex(tabs)
     return if (from >= 0 && to >= 0) {
-        fadeOut(tween(NAV_MS / 2)) + slideOutHorizontally(tween(NAV_MS)) { w -> if (to > from) -w / 8 else w / 8 }
+        val forward = to > from
+        fadeOut(tween(120, easing = FastOutLinearInEasing)) +
+            slideOutHorizontally(tween(TAB_MS, easing = TabEasing)) { w -> if (forward) -w / 10 else w / 10 } +
+            scaleOut(tween(TAB_MS, easing = TabEasing), targetScale = 0.97f)
     } else {
-        fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS), targetScale = 1.04f)
+        fadeOut(tween(NAV_MS / 2)) + scaleOut(tween(NAV_MS, easing = TabEasing), targetScale = 1.04f)
     }
 }
 
@@ -288,7 +330,13 @@ private fun hintsFor(destination: NavDestination?, isTab: Boolean): List<PadHint
 }
 
 @Composable
-private fun TopBar(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun TopBar(
+    tabs: List<TopTab>,
+    currentTab: Int,
+    onSelect: (Int) -> Unit,
+    selectedFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
     val gamepad = LocalGamepadActive.current
     Row(
         modifier = modifier
@@ -307,7 +355,7 @@ private fun TopBar(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit,
             modifier = Modifier.padding(end = 20.dp),
         )
         if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 6.dp))
-        TabStrip(tabs, currentTab, onSelect, Modifier.weight(1f))
+        TabStrip(tabs, currentTab, onSelect, selectedFocus, Modifier.weight(1f))
         if (gamepad) PadGlyph(PadButton.R1, Modifier.padding(start = 6.dp, end = 16.dp))
         StatusHud()
     }
@@ -315,7 +363,7 @@ private fun TopBar(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit,
 
 /** Pestañas con un subrayado de neón que se desliza hasta la elegida. */
 @Composable
-private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Unit, selectedFocus: FocusRequester, modifier: Modifier) {
     val density = LocalDensity.current
     val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val target = bounds[currentTab]
@@ -329,9 +377,11 @@ private fun TabStrip(tabs: List<TopTab>, currentTab: Int, onSelect: (Int) -> Uni
                     label = tab.label,
                     selected = i == currentTab,
                     onClick = { onSelect(i) },
-                    modifier = Modifier.onPlaced { c ->
-                        with(density) { bounds[i] = c.positionInParent().x.toDp() to c.size.width.toDp() }
-                    },
+                    modifier = Modifier
+                        .onPlaced { c ->
+                            with(density) { bounds[i] = c.positionInParent().x.toDp() to c.size.width.toDp() }
+                        }
+                        .then(if (i == currentTab) Modifier.focusRequester(selectedFocus) else Modifier),
                 )
             }
         }

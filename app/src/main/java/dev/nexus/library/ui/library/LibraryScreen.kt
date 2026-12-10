@@ -1,5 +1,14 @@
 package dev.nexus.library.ui.library
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -8,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import dev.nexus.library.core.model.CoverSize
+import dev.nexus.library.ui.common.ComfortableFocusScroll
 import dev.nexus.library.ui.common.OnCoverSizeButtons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -75,21 +85,25 @@ fun LibraryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val coverSize by viewModel.coverSize.collectAsStateWithLifecycle()
+    CollectMessages(viewModel.messages)
     OnCoverSizeButtons(viewModel::stepCoverSize)
+    val grid = rememberLazyGridState()
+    // El campo de búsqueda solo se activa (y abre el teclado) al pulsarlo: con el mando, pasar por encima no basta.
+    var editing by rememberSaveable { mutableStateOf(false) }
+
     // Llegando desde un sistema en Inicio: abrir ya filtrado.
     LaunchedEffect(selectPlatform) {
         if (selectPlatform != null) {
             viewModel.setFilter(LibraryFilter.ByPlatform(selectPlatform))
+            grid.scrollToItem(0)
             onPlatformSelected()
         }
     }
-    CollectMessages(viewModel.messages)
-    val searchFocus = remember { FocusRequester() }
-    // Botón Y del mando: enfocar la búsqueda (tras el primer frame, cuando el campo ya existe).
+    // Botón Y del mando: subir y escribir en la búsqueda.
     LaunchedEffect(focusSearch) {
         if (focusSearch) {
-            withFrameNanos { }
-            runCatching { searchFocus.requestFocus() }
+            grid.animateScrollToItem(0)
+            editing = true
             onSearchFocused()
         }
     }
@@ -101,59 +115,56 @@ fun LibraryScreen(
     val playEntrance = !entered
     SideEffect { entered = true }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 6.dp),
-        ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::setQuery,
-                placeholder = { Text("⌕  Buscar juego o sistema…") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                shape = NexusCutShape,
-                trailingIcon = if (state.query.isNotEmpty()) {
-                    { TextButton(onClick = { viewModel.setQuery("") }) { Text("✕", color = NexusColors.TextSecondary) } }
-                } else null,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NexusColors.Glow,
-                    unfocusedBorderColor = NexusColors.Outline,
-                    cursorColor = NexusColors.Glow,
-                    focusedTextColor = NexusColors.TextPrimary,
-                    unfocusedTextColor = NexusColors.TextPrimary,
-                    focusedContainerColor = NexusColors.Surface.copy(alpha = 0.8f),
-                    unfocusedContainerColor = NexusColors.Surface.copy(alpha = 0.6f),
-                ),
-                modifier = Modifier
-                    .width(320.dp)
-                    .focusRequester(searchFocus),
-            )
-            LibrarySort.entries.forEach { sort ->
-                NexusChip(sort.label, state.sort == sort, small = true) { viewModel.setSort(sort) }
+    val cardWidth = coverSize.widthDp.dp
+    val fullLine: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+
+    // Todo se desplaza junto: al bajar, la búsqueda y los filtros se van y las carátulas se ven completas.
+    ComfortableFocusScroll {
+    LazyVerticalGrid(
+        state = grid,
+        columns = GridCells.Adaptive(cardWidth),
+        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 80.dp),
+        horizontalArrangement = Arrangement.spacedBy(cardWidth * 0.18f),
+        verticalArrangement = Arrangement.spacedBy(cardWidth * 0.22f),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "toolbar", span = fullLine) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                SearchBox(
+                    query = state.query,
+                    onQueryChange = viewModel::setQuery,
+                    editing = editing,
+                    onEditingChange = { editing = it },
+                    modifier = Modifier.width(320.dp),
+                )
+                LibrarySort.entries.forEach { sort ->
+                    NexusChip(sort.label, state.sort == sort, small = true) { viewModel.setSort(sort) }
+                }
+                Spacer(Modifier.weight(1f))
+                CoverSizePicker(coverSize, onSelect = viewModel::setCoverSize)
             }
-            Spacer(Modifier.weight(1f))
-            CoverSizePicker(coverSize, onSelect = viewModel::setCoverSize)
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { NexusChip("Todos", state.filter == LibraryFilter.All) { viewModel.setFilter(LibraryFilter.All) } }
-            item { NexusChip("★ Favoritos", state.filter == LibraryFilter.Favorites) { viewModel.setFilter(LibraryFilter.Favorites) } }
-            state.platforms.forEach { platform ->
-                item(key = platform.id) {
+        item(key = "filters", span = fullLine) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                NexusChip("Todos", state.filter == LibraryFilter.All) { viewModel.setFilter(LibraryFilter.All) }
+                NexusChip("★ Favoritos", state.filter == LibraryFilter.Favorites) { viewModel.setFilter(LibraryFilter.Favorites) }
+                state.platforms.forEach { platform ->
                     val f = LibraryFilter.ByPlatform(platform.id)
                     NexusChip(platform.shortName, state.filter == f) { viewModel.setFilter(f) }
                 }
+                NexusChip("Ocultos", state.filter == LibraryFilter.Hidden) { viewModel.setFilter(LibraryFilter.Hidden) }
+                NexusChip("+ Agregar app", selected = false, accent = true, onClick = onAddApp)
             }
-            item { NexusChip("Ocultos", state.filter == LibraryFilter.Hidden) { viewModel.setFilter(LibraryFilter.Hidden) } }
-            item { NexusChip("+ Agregar app", selected = false, accent = true, onClick = onAddApp) }
         }
-
         if (state.games.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            item(key = "empty", span = fullLine) {
                 Text(
                     when {
                         state.query.isNotBlank() -> "Nada coincide con “${state.query.trim()}”."
@@ -162,40 +173,108 @@ fun LibraryScreen(
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = NexusColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 48.dp),
                 )
             }
         } else {
-            val cardWidth = coverSize.widthDp.dp
-            SectionHeader(
-                when (val f = state.filter) {
-                    LibraryFilter.All -> "Todos los juegos"
-                    LibraryFilter.Favorites -> "Favoritos"
-                    LibraryFilter.Hidden -> "Ocultos"
-                    is LibraryFilter.ByPlatform -> state.platforms.firstOrNull { it.id == f.platformId }?.name ?: f.platformId
+            item(key = "header", span = fullLine) {
+                SectionHeader(
+                    when (val f = state.filter) {
+                        LibraryFilter.All -> "Todos los juegos"
+                        LibraryFilter.Favorites -> "Favoritos"
+                        LibraryFilter.Hidden -> "Ocultos"
+                        is LibraryFilter.ByPlatform -> state.platforms.firstOrNull { it.id == f.platformId }?.name ?: f.platformId
+                    },
+                    count = state.games.size,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            itemsIndexed(state.games, key = { _, game -> game.id }) { i, game ->
+                GameCard(
+                    game = game,
+                    width = cardWidth,
+                    onClick = { onOpenGame(game.id) },
+                    onFocused = {
+                        focusedGame = it
+                        onAccentChange(it.dominantColor?.let(::Color) ?: NexusColors.Accent)
+                    },
+                    modifier = Modifier
+                        .animateItem()
+                        .staggeredEntrance(i, playEntrance),
+                )
+            }
+        }
+    }
+    }
+}
+
+/**
+ * Búsqueda en dos estados: en reposo es un botón (el foco del mando pasa por encima sin abrir el teclado);
+ * al pulsarlo (A o toque) se convierte en el campo de texto real con el teclado abierto.
+ */
+@Composable
+private fun SearchBox(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    editing: Boolean,
+    onEditingChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (editing) {
+        val focus = remember { FocusRequester() }
+        var hadFocus by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("⌕  Buscar juego o sistema…") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onEditingChange(false) }),
+            shape = NexusCutShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = NexusColors.Glow,
+                unfocusedBorderColor = NexusColors.Outline,
+                cursorColor = NexusColors.Glow,
+                focusedTextColor = NexusColors.TextPrimary,
+                unfocusedTextColor = NexusColors.TextPrimary,
+                focusedContainerColor = NexusColors.Surface.copy(alpha = 0.8f),
+                unfocusedContainerColor = NexusColors.Surface.copy(alpha = 0.6f),
+            ),
+            modifier = modifier
+                .focusRequester(focus)
+                .onFocusChanged {
+                    // Al salir del campo (B, Enter, tocar fuera) vuelve a ser un botón.
+                    if (it.isFocused) hadFocus = true else if (hadFocus) onEditingChange(false)
                 },
-                count = state.games.size,
-                modifier = Modifier.padding(start = 32.dp, top = 8.dp),
+        )
+    } else {
+        val interaction = remember { MutableInteractionSource() }
+        val focused by interaction.collectIsFocusedAsState()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .height(56.dp)
+                .background(NexusColors.Surface.copy(alpha = if (focused) 0.9f else 0.6f), NexusCutShape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) NexusColors.Glow else NexusColors.Outline, NexusCutShape)
+                .clickable(interactionSource = interaction, indication = null) { onEditingChange(true) }
+                .semantics { contentDescription = "Buscar juego o sistema" }
+                .padding(start = 16.dp, end = 4.dp),
+        ) {
+            Text(
+                if (query.isEmpty()) "⌕  Buscar juego o sistema…" else "⌕  $query",
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (query.isEmpty()) NexusColors.TextMuted else NexusColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(cardWidth),
-                contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 80.dp),
-                horizontalArrangement = Arrangement.spacedBy(cardWidth * 0.18f),
-                verticalArrangement = Arrangement.spacedBy(cardWidth * 0.22f),
-            ) {
-                itemsIndexed(state.games, key = { _, game -> game.id }) { i, game ->
-                    GameCard(
-                        game = game,
-                        width = cardWidth,
-                        onClick = { onOpenGame(game.id) },
-                        onFocused = {
-                            focusedGame = it
-                            onAccentChange(it.dominantColor?.let(::Color) ?: NexusColors.Accent)
-                        },
-                        modifier = Modifier
-                            .animateItem()
-                            .staggeredEntrance(i, playEntrance),
-                    )
-                }
+            if (query.isNotEmpty()) {
+                TextButton(onClick = { onQueryChange("") }) { Text("✕", color = NexusColors.TextSecondary) }
             }
         }
     }

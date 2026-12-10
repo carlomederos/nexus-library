@@ -56,6 +56,7 @@ import dev.nexus.library.core.model.Game
 import dev.nexus.library.core.model.GameType
 import dev.nexus.library.core.model.Platform
 import dev.nexus.library.ui.common.CollectMessages
+import dev.nexus.library.ui.common.ComfortableFocusScroll
 import dev.nexus.library.ui.common.OnCoverSizeButtons
 import dev.nexus.library.ui.common.OnFavoriteButton
 import dev.nexus.library.ui.common.formatPlayTime
@@ -113,6 +114,7 @@ internal fun HomeContent(
             val playEntrance = !entered
             SideEffect { entered = true }
 
+            ComfortableFocusScroll {
             BoxWithConstraints {
                 // Teléfono en horizontal (poca altura): carrusel más bajo para que asome la fila de abajo.
                 val compact = maxHeight < 480.dp
@@ -162,6 +164,7 @@ internal fun HomeContent(
                         }
                     }
                 }
+            }
             }
         }
     }
