@@ -1,5 +1,8 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeOut
@@ -86,7 +89,7 @@ internal fun MusicChip(playing: Boolean, track: TrackInfo?, compact: Boolean, ac
                 .clickable(remember { MutableInteractionSource() }, indication = null) { open = !open }
                 .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            NoteBadge(playing, 30.dp)
+            NoteBadge(playing, 30.dp, track?.art)
             track?.let {
                 Column(Modifier.widthIn(max = if (compact) 110.dp else 170.dp)) {
                     Text(it.title, style = MaterialTheme.typography.labelMedium, color = NexusColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -130,7 +133,7 @@ private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicAction
             .padding(18.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            NoteBadge(playing, 56.dp)
+            NoteBadge(playing, 56.dp, track?.art)
             Column(Modifier.weight(1f)) {
                 Text(
                     track?.title ?: if (playing) "Sonando" else "Música en pausa",
@@ -159,8 +162,8 @@ private fun MusicPanel(playing: Boolean, track: TrackInfo?, actions: MusicAction
         }
         if (track == null) {
             Text(
-                "¿Usas Spotify? Para ver aquí la canción: en Spotify ve a Ajustes → “Estado de transmisión del " +
-                    "dispositivo” (Device Broadcast Status) y actívalo. Luego cambia de canción.",
+                "¿Usas Spotify? Para ver aquí la canción y su portada: en Spotify ve a Configuración → Reproducción, " +
+                    "activa “Mostrar lo que escuchas” (Device Broadcast Status) y cambia de canción.",
                 style = MaterialTheme.typography.bodySmall,
                 color = NexusColors.TextMuted,
             )
@@ -188,7 +191,8 @@ private fun RoundControl(kind: MediaKind, primary: Boolean, onClick: () -> Unit)
 
 /** Nota musical sobre degradado; brilla (verde) mientras suena algo. */
 @Composable
-private fun NoteBadge(playing: Boolean, size: Dp) {
+private fun NoteBadge(playing: Boolean, size: Dp, art: android.graphics.Bitmap? = null) {
+    val image = remember(art) { art?.asImageBitmap() }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -200,7 +204,11 @@ private fun NoteBadge(playing: Boolean, size: Dp) {
                 ),
             ),
     ) {
-        Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
+        if (image != null) {
+            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+        } else {
+            Text("♪", color = NexusColors.Void, style = if (size > 40.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

@@ -24,6 +24,11 @@ Nexus solo se conecta a internet para:
   cada ficha enlaza el artículo de origen. Wikimedia tiene su propia política de privacidad.
 - **SteamGridDB** (`steamgriddb.com`), si guardas tu API key: se envía el **nombre del juego** y tu API key para
   buscar carátulas, y luego se descargan las imágenes. SteamGridDB tiene su propia política de privacidad.
+- **Libretro Thumbnails en GitHub** (`api.github.com` y `raw.githubusercontent.com`): se descarga la lista pública
+  de carátulas de cada consola y luego las imágenes de tus ROMs. No se envía nada tuyo.
+- **Spotify** (`open.spotify.com` y su CDN de imágenes), solo si Spotify anuncia la canción (“Mostrar lo que
+  escuchas”): se envía el **id de la canción que suena** para obtener su portada. Spotify tiene su propia política
+  de privacidad.
 - **Google Play**, solo si pulsas “Instalar” en un emulador: Nexus abre la tienda y no envía datos.
 
 No se envían identificadores del teléfono, tu lista de apps, tus ROMs ni tus estadísticas.

@@ -102,7 +102,7 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
                                         else -> music.playPause()
                                     }
                                     // La app de música tarda un instante en cambiar: se vuelve a leer en breve.
-                                    card.postDelayed({ card.setMusic(music.isPlaying(), music.track.value?.title) }, 600)
+                                    card.postDelayed({ card.setMusic(music.isPlaying(), music.track.value?.title, music.track.value?.art) }, 600)
                                 }
                                 null -> {
                                     card.mode = OverlayMode.COMPACT
@@ -145,8 +145,8 @@ class SessionOverlay(private val context: Context, private val gameTitle: String
         view?.update(stats, elapsedMs)
     }
 
-    fun updateMusic(playing: Boolean, title: String?) {
-        view?.setMusic(playing, title)
+    fun updateMusic(playing: Boolean, title: String?, art: android.graphics.Bitmap?) {
+        view?.setMusic(playing, title, art)
     }
 
     fun hide() {
@@ -191,8 +191,14 @@ private class OverlayView(context: Context, private val title: String) : View(co
         musicActiveAt = System.currentTimeMillis()
     }
 
-    fun setMusic(playing: Boolean, title: String?) {
+    private var musicArt: android.graphics.Bitmap? = null
+    private val artRect = RectF()
+    private val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val artPath = android.graphics.Path()
+
+    fun setMusic(playing: Boolean, title: String?, art: android.graphics.Bitmap?) {
         val wasShown = showMusic
+        musicArt = art
         if (playing) musicActiveAt = System.currentTimeMillis()
         musicPlaying = playing
         musicTitle = title
@@ -235,7 +241,7 @@ private class OverlayView(context: Context, private val title: String) : View(co
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         when (mode) {
-            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(if (showMusic) 244f else 196f).toInt())
+            OverlayMode.EXPANDED -> setMeasuredDimension(px(230f).toInt(), px(if (showMusic) 282f else 196f).toInt())
             OverlayMode.DOCKED -> setMeasuredDimension(px(16f).toInt(), px(56f).toInt())
             OverlayMode.COMPACT -> setMeasuredDimension(compactWidth().toInt(), px(30f).toInt())
         }
@@ -325,33 +331,55 @@ private class OverlayView(context: Context, private val title: String) : View(co
         bar(canvas, "RAM", ram?.let { "$it%" } ?: "—", (ram ?: 0) / 100f,
             if ((ram ?: 0) >= 85) DANGER else 0xFF38D9FF.toInt(), pad, y, w)
 
-        // Música: anterior / pausa / siguiente, solo si algo suena.
-        if (showMusic) {
-            y += px(20f)
-            val label = "♪ " + (musicTitle ?: if (musicPlaying) "Sonando" else "En pausa")
-            val song = TextUtils.ellipsize(label, mutedText, w - pad * 2 - px(112f), TextUtils.TruncateAt.END).toString()
-            canvas.drawText(song, pad, y + px(19f), muted)
-            val size = px(30f)
-            val right = w - pad
-            nextButton.set(right - size, y, right, y + size)
-            playButton.set(right - size * 2 - px(4f), y, right - size - px(4f), y + size)
-            prevButton.set(right - size * 3 - px(8f), y, right - size * 2 - px(8f), y + size)
-            mediaButton(canvas, prevButton, 'p')
-            mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
-            mediaButton(canvas, nextButton, 'n')
-            y += size
-        } else {
-            prevButton.setEmpty(); playButton.setEmpty(); nextButton.setEmpty()
-        }
-
         // Botones: medio ocultar la burbuja y volver a Nexus.
-        val top = y + px(10f)
+        val top = y + px(18f)
         val gap = px(8f)
         val bw = (w - pad * 2 - gap) / 2
         hideButton.set(pad, top, pad + bw, top + px(30f))
         homeButton.set(pad + bw + gap, top, w - pad, top + px(30f))
         button(canvas, hideButton, "◂ Ocultar", primary = false)
         button(canvas, homeButton, "⌂ Nexus", primary = true)
+
+        // Mini reproductor abajo, solo si algo suena: portada, canción y anterior / pausa / siguiente.
+        if (showMusic) {
+            var my = top + px(30f) + px(12f)
+            fill.shader = null
+            fill.color = 0xFF2A3042.toInt()
+            canvas.drawRect(pad, my, w - pad, my + px(1f), fill)
+            my += px(10f)
+            val artSize = px(36f)
+            artRect.set(pad, my, pad + artSize, my + artSize)
+            artPath.reset()
+            artPath.addRoundRect(artRect, px(8f), px(8f), android.graphics.Path.Direction.CW)
+            val art = musicArt
+            if (art != null) {
+                canvas.save()
+                canvas.clipPath(artPath)
+                canvas.drawBitmap(art, null, artRect, artPaint)
+                canvas.restore()
+            } else {
+                fill.color = accent()
+                canvas.drawPath(artPath, fill)
+                canvas.drawText("♪", artRect.centerX() - titlePaint.measureText("♪") / 2, artRect.centerY() + px(5f), titlePaint)
+            }
+            val textX = pad + artSize + px(10f)
+            val maxText = w - pad - textX
+            val song = TextUtils.ellipsize(musicTitle ?: "Música", android.text.TextPaint(titlePaint), maxText, TextUtils.TruncateAt.END).toString()
+            canvas.drawText(song, textX, my + px(15f), titlePaint)
+            canvas.drawText(if (musicPlaying) "Sonando" else "En pausa", textX, my + px(31f), muted)
+            my += artSize + px(8f)
+
+            val size = px(30f)
+            val cx = w / 2
+            playButton.set(cx - size / 2, my, cx + size / 2, my + size)
+            prevButton.set(playButton.left - px(18f) - size, my, playButton.left - px(18f), my + size)
+            nextButton.set(playButton.right + px(18f), my, playButton.right + px(18f) + size, my + size)
+            mediaButton(canvas, prevButton, 'p')
+            mediaButton(canvas, playButton, if (musicPlaying) 'u' else 'y')
+            mediaButton(canvas, nextButton, 'n')
+        } else {
+            prevButton.setEmpty(); playButton.setEmpty(); nextButton.setEmpty()
+        }
     }
 
     /** Botón redondo con icono: 'p' anterior, 'n' siguiente, 'y' reproducir, 'u' pausa. */

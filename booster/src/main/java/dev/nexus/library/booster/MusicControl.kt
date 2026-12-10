@@ -1,5 +1,19 @@
 package dev.nexus.library.booster
 
+import java.net.URLEncoder
+import java.net.URL
+import java.net.HttpURLConnection
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
+import androidx.core.graphics.scale
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +42,10 @@ data class TrackInfo(
     val album: String?,
     val source: String,
     val receivedAt: Long,
+    /** Id de Spotify (spotify:track:…) para pedir la portada. */
+    val spotifyId: String? = null,
+    /** Portada pequeña; llega un momento después que el título. */
+    val art: Bitmap? = null,
 )
 
 /**
@@ -57,13 +75,19 @@ class MusicControl @Inject constructor(
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val title = intent.getStringExtra("track")?.takeIf { it.isNotBlank() } ?: return
+                val id = intent.getStringExtra("id")?.takeIf { intent.action == SPOTIFY_METADATA && it.startsWith("spotify:track:") }
+                val previous = _track.value
                 _track.value = TrackInfo(
                     title = title,
                     artist = intent.getStringExtra("artist")?.takeIf { it.isNotBlank() },
                     album = intent.getStringExtra("album")?.takeIf { it.isNotBlank() },
                     source = if (intent.action == SPOTIFY_METADATA) "Spotify" else "Reproductor",
                     receivedAt = System.currentTimeMillis(),
+                    spotifyId = id,
+                    // Misma canción (Spotify reenvía el aviso al pausar): se conserva la portada ya descargada.
+                    art = previous?.art?.takeIf { previous.spotifyId != null && previous.spotifyId == id },
                 )
+                if (id != null && _track.value?.art == null) loadArt(id)
             }
         }
         // Avisos públicos de otras apps: hace falta un receptor exportado (solo escucha estas dos acciones).
@@ -80,6 +104,41 @@ class MusicControl @Inject constructor(
             delay(1_000)
         }
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var artJob: Job? = null
+
+    /**
+     * Portada desde la página pública de Spotify (oEmbed): no necesita cuenta ni clave. Solo se pide el id de
+     * la canción que Spotify ya anunció; si falla (sin internet) se queda la nota ♪.
+     */
+    private fun loadArt(spotifyId: String) {
+        artJob?.cancel()
+        artJob = io.launch {
+            val art = runCatching {
+                val trackUrl = "https://open.spotify.com/track/" + spotifyId.removePrefix("spotify:track:")
+                val oembed = httpGet("https://open.spotify.com/oembed?url=" + URLEncoder.encode(trackUrl, "UTF-8"))
+                val thumb = Json.parseToJsonElement(String(oembed)).jsonObject["thumbnail_url"]?.jsonPrimitive?.content
+                    ?: return@runCatching null
+                val bytes = httpGet(thumb)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { b ->
+                    if (b.width > 300) b.scale(300, (300f * b.height / b.width).toInt().coerceAtLeast(1)) else b
+                }
+            }.getOrNull() ?: return@launch
+            _track.update { current -> if (current?.spotifyId == spotifyId) current.copy(art = art) else current }
+        }
+    }
+
+    private fun httpGet(url: String): ByteArray {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 6_000
+        conn.readTimeout = 6_000
+        return try {
+            conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     fun playPause() = mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
 

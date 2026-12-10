@@ -1,17 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Logo provisional: rombo “N” con acento menta. Zona segura 66dp dentro de 108dp. -->
+<!-- Monograma “N” de Nexus: dos pilares violeta unidos por un trazo de luz menta → cian, con un punto de
+     “encendido”. Todo dentro de la zona segura (círculo de 66dp en el centro de 108dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FF7C5CFF"
-        android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
-    <path
-        android:fillColor="#FF0B0D13"
-        android:pathData="M54,33 L75,54 L54,75 L33,54 Z" />
+    <!-- Pilar izquierdo -->
+    <path android:pathData="M33,37A6,6 0,0 1,45 37L45,71A6,6 0,0 1,33 71Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="39" android:startY="31"
+                android:endX="39" android:endY="77"
+                android:startColor="#FFB8A6FF"
+                android:endColor="#FF6A4BF0" />
+        </aapt:attr>
+    </path>
+    <!-- Pilar derecho -->
+    <path android:pathData="M63,37A6,6 0,0 1,75 37L75,71A6,6 0,0 1,63 71Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="69" android:startY="31"
+                android:endX="69" android:endY="77"
+                android:startColor="#FFB8A6FF"
+                android:endColor="#FF6A4BF0" />
+        </aapt:attr>
+    </path>
+    <!-- Trazo de luz diagonal -->
+    <path android:pathData="M34.5,33.5L45.5,31L73.5,74.5L62.5,77Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="38" android:startY="32"
+                android:endX="70" android:endY="76"
+                android:startColor="#FF2EE6A6"
+                android:endColor="#FF38D9FF" />
+        </aapt:attr>
+    </path>
+    <!-- Punto de encendido -->
     <path
         android:fillColor="#FF2EE6A6"
-        android:pathData="M45,64 L45,44 L49,44 L59,57 L59,44 L63,44 L63,64 L59,64 L49,51 L49,64 Z" />
+        android:pathData="M78,28m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
 </vector>
