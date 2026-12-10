@@ -1,5 +1,15 @@
 package dev.nexus.library.ui.library
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +40,43 @@ import dev.nexus.library.core.designsystem.theme.NexusColors
 fun LibraryScreen(
     onOpenGame: (String) -> Unit,
     onAddApp: () -> Unit,
+    focusSearch: Boolean = false,
+    onSearchFocused: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val searchFocus = remember { FocusRequester() }
+    // Botón Y del mando: enfocar la búsqueda (tras el primer frame, cuando el campo ya existe).
+    LaunchedEffect(focusSearch) {
+        if (focusSearch) {
+            withFrameNanos { }
+            runCatching { searchFocus.requestFocus() }
+            onSearchFocused()
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = viewModel::setQuery,
+            placeholder = { Text("Buscar juego o sistema…") },
+            singleLine = true,
+            trailingIcon = if (state.query.isNotEmpty()) {
+                { TextButton(onClick = { viewModel.setQuery("") }) { Text("✕", color = NexusColors.TextSecondary) } }
+            } else null,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = NexusColors.Glow,
+                unfocusedBorderColor = NexusColors.SurfaceHigh,
+                cursorColor = NexusColors.Glow,
+                focusedTextColor = NexusColors.TextPrimary,
+                unfocusedTextColor = NexusColors.TextPrimary,
+            ),
+            modifier = Modifier
+                .padding(start = 32.dp, end = 32.dp, bottom = 8.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .focusRequester(searchFocus),
+        )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -68,8 +110,11 @@ fun LibraryScreen(
         if (state.games.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (state.filter == LibraryFilter.All) "Aún no hay juegos. Usa “+ Agregar app” para sumar uno."
-                    else "No hay juegos con este filtro.",
+                    when {
+                        state.query.isNotBlank() -> "Nada coincide con “${state.query.trim()}”."
+                        state.filter == LibraryFilter.All -> "Aún no hay juegos. Usa “+ Agregar app” para sumar uno."
+                        else -> "No hay juegos con este filtro."
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = NexusColors.TextSecondary,
                 )

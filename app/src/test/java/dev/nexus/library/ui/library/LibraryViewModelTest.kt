@@ -25,4 +25,17 @@ class LibraryViewModelTest {
 
     @Test fun platformsOnlyFromVisibleGamesInConsoleOrder() =
         assertEquals(listOf("android", "snes"), LibraryViewModel.buildState(games, LibraryFilter.All, LibrarySort.NAME).platforms.map { it.id })
+
+    private fun search(q: String, list: List<Game> = games) =
+        LibraryViewModel.buildState(list, LibraryFilter.All, LibrarySort.NAME, q).games.map { it.id }
+
+    @Test fun searchIgnoresCaseAndAccents() {
+        val list = games + Game("e", "Pokémon Esmeralda", GameType.ROM, "gba")
+        assertEquals(listOf("e"), search("POKEMON esm", list))
+    }
+
+    @Test fun searchMatchesPlatformName() = assertEquals(listOf("b"), search("snes"))
+    @Test fun searchNeedsEveryWord() = assertEquals(emptyList<String>(), search("alfa zeta"))
+    @Test fun blankSearchShowsAll() = assertEquals(listOf("b", "c", "a"), search("   "))
+    @Test fun searchRespectsHidden() = assertEquals(emptyList<String>(), search("oculto"))
 }

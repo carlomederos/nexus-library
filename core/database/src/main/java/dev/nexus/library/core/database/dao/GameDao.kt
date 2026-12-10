@@ -92,6 +92,41 @@ interface GameDao {
         addPlayTime(gameId, endedAt - startedAt, endedAt)
     }
 
+    @Query("SELECT * FROM play_sessions WHERE endedAt IS NOT NULL AND startedAt >= :since ORDER BY startedAt")
+    fun observeSessionsSince(since: Long): Flow<List<PlaySessionEntity>>
+
+    @Query("SELECT * FROM play_sessions WHERE endedAt IS NOT NULL ORDER BY startedAt")
+    suspend fun allSessions(): List<PlaySessionEntity>
+
+    @Query("SELECT startedAt FROM play_sessions WHERE gameId = :gameId")
+    suspend fun sessionStarts(gameId: String): List<Long>
+
+    @Query("SELECT * FROM games")
+    suspend fun getAll(): List<GameEntity>
+
+    /** Restauración de backup: nunca reduce el tiempo jugado ni la fecha de última partida. */
+    @Query(
+        """UPDATE games SET isFavorite = :favorite, isHidden = :hidden,
+           emulatorOverrideId = COALESCE(:emulatorOverrideId, emulatorOverrideId),
+           totalPlayTimeMs = MAX(totalPlayTimeMs, :totalPlayTimeMs),
+           lastPlayedAt = CASE WHEN :lastPlayedAt IS NULL THEN lastPlayedAt
+                               WHEN lastPlayedAt IS NULL OR lastPlayedAt < :lastPlayedAt THEN :lastPlayedAt
+                               ELSE lastPlayedAt END,
+           coverUrl = COALESCE(coverUrl, :coverUrl), heroUrl = COALESCE(heroUrl, :heroUrl), logoUrl = COALESCE(logoUrl, :logoUrl)
+           WHERE id = :id""",
+    )
+    suspend fun restoreGameState(
+        id: String,
+        favorite: Boolean,
+        hidden: Boolean,
+        emulatorOverrideId: String?,
+        totalPlayTimeMs: Long,
+        lastPlayedAt: Long?,
+        coverUrl: String?,
+        heroUrl: String?,
+        logoUrl: String?,
+    )
+
     @Query("DELETE FROM games WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
 }

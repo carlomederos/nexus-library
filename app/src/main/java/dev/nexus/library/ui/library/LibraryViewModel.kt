@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.text.Normalizer
 import javax.inject.Inject
 
 sealed interface LibraryFilter {
@@ -27,21 +28,24 @@ data class LibraryUiState(
     val platforms: List<Platform> = emptyList(),
     val filter: LibraryFilter = LibraryFilter.All,
     val sort: LibrarySort = LibrarySort.NAME,
+    val query: String = "",
 )
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewModel() {
     private val filter = MutableStateFlow<LibraryFilter>(LibraryFilter.All)
     private val sort = MutableStateFlow(LibrarySort.NAME)
+    private val query = MutableStateFlow("")
 
-    val state: StateFlow<LibraryUiState> = combine(repository.observeAllInstalled(), filter, sort, ::buildState)
+    val state: StateFlow<LibraryUiState> = combine(repository.observeAllInstalled(), filter, sort, query, ::buildState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     fun setFilter(value: LibraryFilter) { filter.value = value }
     fun setSort(value: LibrarySort) { sort.value = value }
+    fun setQuery(value: String) { query.value = value }
 
     companion object {
-        fun buildState(all: List<Game>, filter: LibraryFilter, sort: LibrarySort): LibraryUiState {
+        fun buildState(all: List<Game>, filter: LibraryFilter, sort: LibrarySort, query: String = ""): LibraryUiState {
             val visible = all.filterNot { it.isHidden }
             val filtered = when (filter) {
                 LibraryFilter.All -> visible
@@ -49,10 +53,12 @@ class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewMod
                 LibraryFilter.Hidden -> all.filter { it.isHidden }
                 is LibraryFilter.ByPlatform -> visible.filter { it.platformId == filter.platformId }
             }
+            val needle = normalize(query)
+            val searched = if (needle.isEmpty()) filtered else filtered.filter { matches(it, needle) }
             val sorted = when (sort) {
-                LibrarySort.NAME -> filtered.sortedBy { it.title.lowercase() }
-                LibrarySort.RECENT -> filtered.sortedWith(compareByDescending<Game> { it.lastPlayedAt ?: 0L }.thenBy { it.title.lowercase() })
-                LibrarySort.ADDED -> filtered.sortedByDescending { it.addedAt }
+                LibrarySort.NAME -> searched.sortedBy { it.title.lowercase() }
+                LibrarySort.RECENT -> searched.sortedWith(compareByDescending<Game> { it.lastPlayedAt ?: 0L }.thenBy { it.title.lowercase() })
+                LibrarySort.ADDED -> searched.sortedByDescending { it.addedAt }
             }
             val platformIds = visible.map { it.platformId }.toSet()
             return LibraryUiState(
@@ -60,7 +66,21 @@ class LibraryViewModel @Inject constructor(repository: GameRepository) : ViewMod
                 platforms = Platform.KNOWN.filter { it.id in platformIds },
                 filter = filter,
                 sort = sort,
+                query = query,
             )
         }
+
+        /** Minúsculas y sin acentos: “pokemon” encuentra “Pokémon”. */
+        fun normalize(text: String): String =
+            Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFD).replace(DIACRITICS, "")
+
+        /** Todas las palabras de la búsqueda deben aparecer en el título o en el sistema. */
+        private fun matches(game: Game, needle: String): Boolean {
+            val platform = Platform.byId(game.platformId)
+            val haystack = normalize("${game.title} ${platform?.name.orEmpty()} ${platform?.shortName.orEmpty()}")
+            return needle.split(' ').filter { it.isNotBlank() }.all { it in haystack }
+        }
+
+        private val DIACRITICS = Regex("\\p{Mn}+")
     }
 }

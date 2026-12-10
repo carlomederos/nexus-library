@@ -1,6 +1,8 @@
 package dev.nexus.library.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -42,7 +46,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.nexus.library.core.designsystem.component.NexusBackground
 import dev.nexus.library.core.designsystem.theme.NexusColors
+import dev.nexus.library.input.LocalShellCommands
+import dev.nexus.library.input.ShellCommand
 import dev.nexus.library.ui.addapp.AddAppScreen
+import dev.nexus.library.ui.apps.AllAppsScreen
+import dev.nexus.library.ui.stats.StatsScreen
 import dev.nexus.library.ui.booster.BoosterScreen
 import dev.nexus.library.ui.detail.GameDetailScreen
 import dev.nexus.library.ui.emulators.EmulatorsScreen
@@ -59,17 +67,22 @@ import kotlin.reflect.KClass
 @Serializable data class GameDetailRoute(val gameId: String)
 @Serializable data object AddAppRoute
 @Serializable data object EmulatorsRoute
+@Serializable data object StatsRoute
+@Serializable data object AppsRoute
 
 private data class TopTab(val label: String, val route: Any, val routeClass: KClass<*>)
 
-private val tabs = listOf(
-    TopTab("Inicio", HomeRoute, HomeRoute::class),
-    TopTab("Biblioteca", LibraryRoute, LibraryRoute::class),
-    TopTab("Booster", BoosterRoute, BoosterRoute::class),
-    TopTab("Ajustes", SettingsRoute, SettingsRoute::class),
-)
+private fun tabsFor(launcherMode: Boolean) = buildList {
+    add(TopTab("Inicio", HomeRoute, HomeRoute::class))
+    add(TopTab("Biblioteca", LibraryRoute, LibraryRoute::class))
+    add(TopTab("Actividad", StatsRoute, StatsRoute::class))
+    add(TopTab("Booster", BoosterRoute, BoosterRoute::class))
+    if (launcherMode) add(TopTab("Apps", AppsRoute, AppsRoute::class))
+    add(TopTab("Ajustes", SettingsRoute, SettingsRoute::class))
+}
 
-private fun NavDestination?.isTab() = this != null && tabs.any { hasRoute(it.routeClass) }
+private fun NavDestination?.tabIndex(tabs: List<TopTab>) =
+    if (this == null) -1 else tabs.indexOfFirst { hasRoute(it.routeClass) }
 
 /** Estructura principal: fondo ambiental + barra de pestañas (solo en pantallas principales) + contenido. */
 @Composable
@@ -77,6 +90,33 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     var accent by remember { mutableStateOf(NexusColors.Accent) }
+    val launcherMode by viewModel.launcherMode.collectAsStateWithLifecycle()
+    val tabs = remember(launcherMode) { tabsFor(launcherMode) }
+    val currentTab = backStack?.destination.tabIndex(tabs)
+    var searchPending by remember { mutableStateOf(false) }
+
+    fun goTo(route: Any) = navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    // Botones del mando (L1/R1, Y, START) y el botón Inicio en modo launcher.
+    val commands = LocalShellCommands.current
+    LaunchedEffect(commands, tabs) {
+        commands.collect { command ->
+            val index = navController.currentBackStackEntry?.destination.tabIndex(tabs)
+            when (command) {
+                ShellCommand.PREV_TAB -> if (index > 0) goTo(tabs[index - 1].route)
+                ShellCommand.NEXT_TAB -> if (index >= 0 && index < tabs.lastIndex) goTo(tabs[index + 1].route)
+                ShellCommand.SEARCH -> { goTo(LibraryRoute); searchPending = true }
+                ShellCommand.GO_HOME -> {
+                    navController.popBackStack(HomeRoute, inclusive = false)
+                    goTo(HomeRoute)
+                }
+            }
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
@@ -91,7 +131,7 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         ) {
-            if (backStack?.destination.isTab()) {
+            if (currentTab >= 0) {
                 Row(
                     modifier = Modifier
                         .statusBarsPadding()
@@ -108,15 +148,8 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                         maxLines = 1,
                         modifier = Modifier.padding(end = 16.dp),
                     )
-                    tabs.forEach { tab ->
-                        val selected = backStack?.destination?.hasRoute(tab.routeClass) == true
-                        TabChip(tab.label, selected) {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
+                    tabs.forEachIndexed { i, tab ->
+                        TabChip(tab.label, selected = i == currentTab) { goTo(tab.route) }
                     }
                 }
             }
@@ -125,8 +158,15 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
                     HomeScreen(onAccentChange = { accent = it }, onOpenGame = openGame)
                 }
                 composable<LibraryRoute> {
-                    LibraryScreen(onOpenGame = openGame, onAddApp = { navController.navigate(AddAppRoute) })
+                    LibraryScreen(
+                        onOpenGame = openGame,
+                        onAddApp = { navController.navigate(AddAppRoute) },
+                        focusSearch = searchPending,
+                        onSearchFocused = { searchPending = false },
+                    )
                 }
+                composable<StatsRoute> { StatsScreen(onOpenGame = openGame) }
+                composable<AppsRoute> { AllAppsScreen() }
                 composable<BoosterRoute> { BoosterScreen() }
                 composable<SettingsRoute> { SettingsScreen(onOpenEmulators = { navController.navigate(EmulatorsRoute) }) }
                 composable<GameDetailRoute> {
@@ -147,6 +187,9 @@ fun NexusAppShell(viewModel: ShellViewModel = hiltViewModel()) {
 private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    // La fila de pestañas se desplaza para que la activa (p. ej. tras L1/R1) siempre se vea.
+    val bringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) bringIntoView.bringIntoView() }
     Text(
         text = label,
         style = MaterialTheme.typography.titleMedium,
@@ -154,6 +197,7 @@ private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
         maxLines = 1,
         softWrap = false,
         modifier = Modifier
+            .bringIntoViewRequester(bringIntoView)
             .clip(RoundedCornerShape(50))
             .background(
                 when {

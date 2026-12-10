@@ -5,6 +5,7 @@ import dev.nexus.library.core.database.entity.GameEntity
 import dev.nexus.library.core.database.entity.asEntity
 import dev.nexus.library.core.database.entity.asModel
 import dev.nexus.library.core.model.Game
+import dev.nexus.library.core.model.PlaySession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -29,6 +30,9 @@ internal class OfflineGameRepository @Inject constructor(
 
     override suspend fun setEmulatorOverride(id: String, emulatorId: String?) =
         gameDao.setEmulatorOverride(id, emulatorId)
+
+    override fun observeSessionsSince(since: Long): Flow<List<PlaySession>> =
+        gameDao.observeSessionsSince(since).map { list -> list.map { PlaySession(it.gameId, it.startedAt, it.endedAt ?: it.startedAt) } }
 
     override suspend fun recordPlaySession(gameId: String, startedAt: Long, endedAt: Long) =
         gameDao.recordPlaySession(gameId, startedAt, endedAt)

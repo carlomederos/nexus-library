@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.booster.GameSessionManager
 import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.data.sync.RomLibrary
+import dev.nexus.library.home.HomeMode
 import dev.nexus.library.work.ArtworkScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -19,7 +20,11 @@ class ShellViewModel @Inject constructor(
     private val romLibrary: RomLibrary,
     private val artworkScheduler: ArtworkScheduler,
     private val sessions: GameSessionManager,
+    homeMode: HomeMode,
 ) : ViewModel() {
+
+    /** En modo launcher se muestra la pestaña Apps (cajón de aplicaciones). */
+    val launcherMode = homeMode.enabled
 
     fun onResume() {
         viewModelScope.launch {

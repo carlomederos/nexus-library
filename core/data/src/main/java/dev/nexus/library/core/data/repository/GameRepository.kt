@@ -1,6 +1,7 @@
 package dev.nexus.library.core.data.repository
 
 import dev.nexus.library.core.model.Game
+import dev.nexus.library.core.model.PlaySession
 import kotlinx.coroutines.flow.Flow
 
 interface GameRepository {
@@ -16,6 +17,9 @@ interface GameRepository {
     suspend fun setHidden(id: String, hidden: Boolean)
     suspend fun setEmulatorOverride(id: String, emulatorId: String?)
     /** Registra una sesión de juego terminada y suma su duración al tiempo total. */
+    /** Partidas terminadas desde [since] (para estadísticas). */
+    fun observeSessionsSince(since: Long): Flow<List<PlaySession>>
+
     suspend fun recordPlaySession(gameId: String, startedAt: Long, endedAt: Long)
     suspend fun markPlayed(id: String, timestamp: Long = System.currentTimeMillis())
 }

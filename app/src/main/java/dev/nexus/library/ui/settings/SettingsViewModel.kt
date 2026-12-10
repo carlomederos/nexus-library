@@ -1,12 +1,18 @@
 package dev.nexus.library.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexus.library.core.data.artwork.ArtworkRepository
+import dev.nexus.library.core.data.backup.InvalidBackupException
+import dev.nexus.library.core.data.backup.LibraryBackup
 import dev.nexus.library.core.data.artwork.ArtworkSyncResult
 import dev.nexus.library.core.data.prefs.UserPreferences
 import dev.nexus.library.core.data.sync.LibrarySync
+import dev.nexus.library.home.HomeMode
+import java.io.IOException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +29,44 @@ class SettingsViewModel @Inject constructor(
     private val prefs: UserPreferences,
     private val librarySync: LibrarySync,
     private val artwork: ArtworkRepository,
+    private val backup: LibraryBackup,
+    private val homeMode: HomeMode,
 ) : ViewModel() {
+
+    val launcherMode: StateFlow<Boolean> = homeMode.enabled
+
+    fun isDefaultHome(): Boolean = homeMode.isDefaultHome()
+
+    fun homeSettingsIntent(): Intent = homeMode.homeSettingsIntent()
+
+    fun setLauncherMode(enabled: Boolean) = homeMode.setEnabled(enabled)
+
+    fun exportBackup(target: Uri) = launchBusy {
+        try {
+            val count = backup.export(target)
+            _messages.send("Copia guardada ($count juegos)")
+        } catch (e: IOException) {
+            _messages.send("No se pudo guardar: ${e.message}")
+        } catch (e: SecurityException) {
+            _messages.send("Sin permiso para escribir ese archivo")
+        }
+    }
+
+    fun importBackup(source: Uri) = launchBusy {
+        try {
+            val r = backup.restore(source)
+            _messages.send(buildString {
+                append("Restaurados ${r.restored} ${if (r.restored == 1) "juego" else "juegos"} y ${r.sessionsAdded} ${if (r.sessionsAdded == 1) "partida" else "partidas"}")
+                if (r.notInLibrary > 0) append(" · ${r.notInLibrary} no están instalados aquí")
+            })
+        } catch (e: InvalidBackupException) {
+            _messages.send(e.message ?: "Archivo no válido")
+        } catch (e: IOException) {
+            _messages.send("No se pudo leer: ${e.message}")
+        } catch (e: SecurityException) {
+            _messages.send("Sin permiso para leer ese archivo")
+        }
+    }
 
     val hasApiKey: StateFlow<Boolean> = prefs.steamGridDbApiKey.map { it != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

@@ -3,6 +3,7 @@ package dev.nexus.library.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,15 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ActivityNotFoundException
+import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -36,6 +46,22 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     CollectMessages(viewModel.messages)
     val keyState = rememberTextFieldState()
+    val launcherMode by viewModel.launcherMode.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var isDefaultHome by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(launcherMode) {
+        isDefaultHome = viewModel.isDefaultHome()
+        onPauseOrDispose { }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(viewModel::exportBackup)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::importBackup)
+    }
+    val openHomeSettings = {
+        try { context.startActivity(viewModel.homeSettingsIntent()) } catch (_: ActivityNotFoundException) { }
+    }
 
     Column(
         Modifier
@@ -56,6 +82,64 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 onClick = onOpenEmulators,
                 colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
             ) { Text("Configurar emuladores y carpetas") }
+        }
+
+        Section("Modo consola (launcher)") {
+            Text(
+                "Usa Nexus como pantalla de inicio del teléfono: al pulsar Inicio verás tu biblioteca. " +
+                    "Aparece la pestaña Apps con el resto de tus aplicaciones. Puedes volver a tu inicio de siempre cuando quieras.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!launcherMode) {
+                    Button(
+                        onClick = { viewModel.setLauncherMode(true); openHomeSettings() },
+                        colors = ButtonDefaults.buttonColors(containerColor = NexusColors.Glow, contentColor = NexusColors.Void),
+                    ) { Text("Activar y elegir Nexus") }
+                } else {
+                    OutlinedButton(onClick = openHomeSettings) {
+                        Text(if (isDefaultHome) "Cambiar pantalla de inicio" else "Elegir Nexus como inicio", color = NexusColors.TextPrimary)
+                    }
+                    OutlinedButton(onClick = { viewModel.setLauncherMode(false) }) {
+                        Text("Desactivar", color = NexusColors.Warning)
+                    }
+                }
+            }
+            if (launcherMode) {
+                Text(
+                    if (isDefaultHome) "✓ Nexus es tu pantalla de inicio." else "Modo activo, pero tu inicio sigue siendo otro launcher.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isDefaultHome) NexusColors.Glow else NexusColors.TextMuted,
+                )
+            }
+        }
+
+        Section("Copia de seguridad") {
+            Text(
+                "Guarda favoritos, ocultos, tiempo jugado, partidas y emuladores elegidos en un archivo. " +
+                    "No incluye tu API key ni las carpetas de ROMs (hay que volver a agregarlas en otro teléfono).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = { exportLauncher.launch("nexus-backup-${LocalDate.now()}.json") },
+                    enabled = !busy,
+                ) { Text("Exportar", color = NexusColors.TextPrimary) }
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    enabled = !busy,
+                ) { Text("Restaurar", color = NexusColors.TextPrimary) }
+            }
+        }
+
+        Section("Mando") {
+            Text(
+                "D-pad o stick: moverte · A: abrir · B: atrás · L1/R1: cambiar pestaña · Y: buscar · Start: inicio",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
         }
 
         Section("Biblioteca") {

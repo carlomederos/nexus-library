@@ -45,3 +45,12 @@ La sesión termina al volver a Nexus, con “Terminar sesión” en la notificac
 tras 30 s fuera del juego; entonces se restaura cada ajuste a su valor previo y se suma el tiempo jugado.
 El estado guardado vive en DataStore, así que también se restaura si Android cerró la app. No hay “limpieza
 de RAM” ni promesas de FPS.
+
+## Modo consola
+
+- **Mando:** D-pad o stick para moverse, A abrir, B atrás, L1/R1 cambiar de pestaña, Y buscar, Start ir al inicio.
+- **Modo launcher:** un `activity-alias` con `CATEGORY_HOME` (apagado por defecto) que se activa desde Ajustes.
+  Con él activo aparece la pestaña Apps (cajón con todas las aplicaciones) y el botón Inicio vuelve a la portada.
+- **Actividad:** tiempo total, últimos 7 días, juegos más jugados y tiempo por sistema.
+- **Copia de seguridad:** JSON con favoritos, ocultos, tiempo jugado, partidas y emuladores elegidos.
+  Al restaurar nunca se reduce el tiempo jugado ni se duplican partidas. No incluye la API key ni las carpetas de ROMs.
