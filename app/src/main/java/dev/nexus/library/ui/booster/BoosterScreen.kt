@@ -122,7 +122,7 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                     Text("${settings.brightnessPercent}%", color = NexusColors.TextSecondary, modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            ToggleRow("Bloquear rotación", "Evita giros accidentales de pantalla.", settings.lockRotation,
+            ToggleRow("Juegos siempre en horizontal", "Fija la pantalla acostada mientras juegas (melonDS, RetroArch…) y la deja como estaba al salir.", settings.lockRotation,
                 { v -> viewModel.update { it.copy(lockRotation = v) } },
                 missing = BoosterPermission.WRITE_SETTINGS.takeUnless(::has), onGrant = requestPermission)
             ToggleRow("Overlay de rendimiento", "Burbuja con batería, temperatura y tiempo de sesión.", settings.overlay,

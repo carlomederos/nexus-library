@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.provider.Settings
 import android.util.Log
+import android.view.Surface
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
@@ -17,6 +18,7 @@ data class SavedSystemState(
     val brightness: Int? = null,
     val screenOffTimeout: Int? = null,
     val accelerometerRotation: Int? = null,
+    val userRotation: Int? = null,
 )
 
 /**
@@ -58,11 +60,14 @@ class SystemTweaks @Inject constructor(
                 }?.let { saved = saved.copy(brightnessMode = mode, brightness = level) }
             }
             if (settings.lockRotation) {
+                // Juegos en horizontal: se apaga el giro automático y se fija la pantalla acostada. Así los
+                // emuladores que siguen la rotación del sistema (melonDS, RetroArch…) abren siempre en horizontal.
                 val rotation = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1)
-                if (rotation != 0) {
-                    safely("rotation") { Settings.System.putInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) }
-                        ?.let { saved = saved.copy(accelerometerRotation = rotation) }
-                }
+                val user = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, Surface.ROTATION_0)
+                safely("rotation") {
+                    Settings.System.putInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0)
+                    Settings.System.putInt(resolver, Settings.System.USER_ROTATION, Surface.ROTATION_90)
+                }?.let { saved = saved.copy(accelerometerRotation = rotation, userRotation = user) }
             }
         }
         return saved
@@ -76,6 +81,7 @@ class SystemTweaks @Inject constructor(
         saved.screenOffTimeout?.let { v -> safely("timeout-restore") { Settings.System.putInt(resolver, Settings.System.SCREEN_OFF_TIMEOUT, v) } }
         saved.brightness?.let { v -> safely("brightness-restore") { Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, v) } }
         saved.brightnessMode?.let { v -> safely("mode-restore") { Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, v) } }
+        saved.userRotation?.let { v -> safely("user-rotation-restore") { Settings.System.putInt(resolver, Settings.System.USER_ROTATION, v) } }
         saved.accelerometerRotation?.let { v -> safely("rotation-restore") { Settings.System.putInt(resolver, Settings.System.ACCELEROMETER_ROTATION, v) } }
     }
 

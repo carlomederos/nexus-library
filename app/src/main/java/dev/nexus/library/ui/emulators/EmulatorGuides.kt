@@ -71,6 +71,11 @@ object EmulatorGuides {
                     "(Core Options → Touch Mode = Touch). Con mando, “Joystick” usa la palanca derecha como puntero.",
             ),
             GuideStep(
+                "Que abra siempre en horizontal",
+                "En Nexus: pestaña Booster → activa “Juegos siempre en horizontal” (pide el permiso de modificar " +
+                    "ajustes del sistema). Mientras juegas la pantalla queda acostada y al volver se restaura.",
+            ),
+            GuideStep(
                 "Diseño de pantallas",
                 "Opciones del núcleo → Diseño de pantalla (Screen Layout): “Top/Bottom” en vertical o “Left/Right” en " +
                     "horizontal para ver las dos completas.",
