@@ -3,6 +3,7 @@ package dev.nexus.library.input
 import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.nexus.library.core.designsystem.component.PadStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -35,6 +36,25 @@ object Gamepad {
         KeyEvent.KEYCODE_BUTTON_Y -> Mapping.Command(ShellCommand.SEARCH)
         KeyEvent.KEYCODE_BUTTON_START -> Mapping.Command(ShellCommand.GO_HOME)
         else -> null
+    }
+
+    private const val VENDOR_SONY = 0x054C
+    private const val VENDOR_MICROSOFT = 0x045E
+    private val PLAYSTATION_NAMES = listOf("dualsense", "dualshock", "playstation", "ps5", "ps4", "ps3")
+
+    /**
+     * Qué botones dibujar según el mando: por fabricante USB/Bluetooth y, si no, por el nombre
+     * (muchos mandos compatibles se anuncian como “Xbox Wireless Controller” o “DualSense”).
+     */
+    fun styleOf(vendorId: Int, name: String?): PadStyle {
+        val n = name.orEmpty().lowercase()
+        return when {
+            vendorId == VENDOR_SONY || PLAYSTATION_NAMES.any { it in n } -> PadStyle.PlayStation
+            // El DualShock 4 por Bluetooth se llama simplemente “Wireless Controller”.
+            n == "wireless controller" -> PadStyle.PlayStation
+            vendorId == VENDOR_MICROSOFT || "xbox" in n || "xinput" in n -> PadStyle.Xbox
+            else -> PadStyle.Generic
+        }
     }
 
     /** El evento viene de un mando (no de un teclado ni de la pantalla táctil). */

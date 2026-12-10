@@ -70,5 +70,7 @@ de RAM” ni promesas de FPS.
   **L1/R1** pestañas, **L2/R2** tamaño de carátulas y **START** inicio. Al tocar la pantalla se ocultan.
 - Inicio abre con un carrusel de destacados que avanza solo; debajo, Continuar jugando, Favoritos, lo agregado
   hace poco y un acceso por sistema.
+- Las ayudas de botones se adaptan al mando: ✕ ○ □ △ y OPTIONS con uno de PlayStation, LB/RB/LT/RT y ≡ con
+  uno de Xbox, y letras A/B/X/Y con cualquier otro.
 - Las carátulas pueden ser chicas, medianas o grandes (selector en Biblioteca o L2/R2 con mando).
 - Descripciones y año de lanzamiento desde Wikipedia (español y, si no hay, inglés), con enlace a la fuente.

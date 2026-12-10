@@ -1,5 +1,8 @@
 package dev.nexus.library
 
+import dev.nexus.library.core.designsystem.component.PadStyle
+import dev.nexus.library.core.designsystem.component.LocalPadStyle
+import android.view.InputDevice
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
@@ -33,6 +36,13 @@ class MainActivity : ComponentActivity() {
     /** Se activa con cualquier botón o stick del mando y se apaga al tocar la pantalla. */
     private val gamepadActive = mutableStateOf(false)
 
+    /** Marca del último mando usado, para dibujar sus botones (✕ ○ □ △, LB/RB…). */
+    private val padStyle = mutableStateOf(PadStyle.Generic)
+
+    private fun rememberPad(device: InputDevice?) {
+        if (device != null) padStyle.value = Gamepad.styleOf(device.vendorId, device.name)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -46,11 +56,17 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        // Si ya hay un mando conectado al abrir, usar su estilo desde el principio.
+        InputDevice.getDeviceIds().asSequence()
+            .mapNotNull(InputDevice::getDevice)
+            .firstOrNull { Gamepad.isFromGamepad(it.sources) && !it.isVirtual }
+            ?.let(::rememberPad)
         setContent {
             NexusTheme {
                 CompositionLocalProvider(
                     LocalShellCommands provides commands,
                     LocalGamepadActive provides gamepadActive.value,
+                    LocalPadStyle provides padStyle.value,
                 ) {
                     NexusAppShell()
                 }
@@ -67,7 +83,10 @@ class MainActivity : ComponentActivity() {
     // Activity.dispatchKeyEvent es API pública; androidx.core la marca @RestrictTo en su ComponentActivity (falso positivo).
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (Gamepad.isFromGamepad(event.source)) gamepadActive.value = true
+        if (Gamepad.isFromGamepad(event.source)) {
+            gamepadActive.value = true
+            rememberPad(event.device)
+        }
         when (val mapping = Gamepad.map(event.keyCode)) {
             null -> Unit
             is Gamepad.Mapping.Remap -> return super.dispatchKeyEvent(
@@ -95,6 +114,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (Gamepad.isFromGamepad(event.source)) {
             gamepadActive.value = true
+            rememberPad(event.device)
             val left = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
             val right = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
             if (left > 0.5f && !leftTriggerDown) commands.tryEmit(ShellCommand.SMALLER_COVERS)
