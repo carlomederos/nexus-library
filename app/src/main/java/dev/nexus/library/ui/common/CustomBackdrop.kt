@@ -1,11 +1,15 @@
 package dev.nexus.library.ui.common
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.VideoSize
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.MediaItem
+import androidx.media3.common.C
 import android.graphics.Matrix
-import android.graphics.SurfaceTexture
-import android.media.MediaPlayer
 import android.net.Uri
 import android.util.Log
-import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,17 +57,36 @@ fun CustomBackdrop(background: AppBackground) {
 }
 
 /**
- * Video en bucle, sin sonido y recortado para llenar la pantalla. Se pausa cuando la app pasa a segundo plano
- * (o mientras juegas) y sigue al volver.
+ * Video en bucle infinito, sin sonido y recortado para llenar la pantalla. ExoPlayer deja cargado el
+ * inicio antes de que termine, así el salto del final al principio no se detiene (como un fondo animado).
+ * Se pausa cuando la app pasa a segundo plano (o mientras juegas) y sigue al volver.
  */
 @Composable
 private fun LoopingVideo(uri: Uri, modifier: Modifier = Modifier) {
-    val player = remember(uri) { LoopingPlayer(uri) }
+    val context = LocalContext.current
+    val player = remember(uri) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(uri))
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 0f
+            // Sin pista de audio: no se decodifica ni roba el audio a otras apps.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .build()
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    Log.w("Nexus", "No se pudo reproducir el video de fondo", error)
+                }
+            })
+            prepare()
+            playWhenReady = true
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> player.resume()
+                Lifecycle.Event.ON_START -> player.play()
                 Lifecycle.Event.ON_STOP -> player.pause()
                 else -> Unit
             }
@@ -74,84 +97,27 @@ private fun LoopingVideo(uri: Uri, modifier: Modifier = Modifier) {
             player.release()
         }
     }
-    AndroidView(factory = { context -> TextureView(context).also { player.attach(it) } }, modifier = modifier)
+    AndroidView(
+        factory = { ctx ->
+            TextureView(ctx).also { view ->
+                player.setVideoTextureView(view)
+                player.addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(videoSize: VideoSize) = view.cropToFill(videoSize.width, videoSize.height)
+                })
+                view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    (v as TextureView).cropToFill(player.videoSize.width, player.videoSize.height)
+                }
+            }
+        },
+        modifier = modifier,
+    )
 }
 
-private class LoopingPlayer(private val uri: Uri) : TextureView.SurfaceTextureListener {
-    private var mediaPlayer: MediaPlayer? = null
-    private var surface: Surface? = null
-    private var view: TextureView? = null
-    private var prepared = false
-    private var wantsPlay = true
-
-    fun attach(textureView: TextureView) {
-        view = textureView
-        textureView.surfaceTextureListener = this
-    }
-
-    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        val context = view?.context ?: return
-        val s = Surface(texture).also { surface = it }
-        try {
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(context, uri)
-                setSurface(s)
-                isLooping = true
-                setVolume(0f, 0f)
-                setOnVideoSizeChangedListener { _, w, h -> cropToFill(w, h) }
-                setOnPreparedListener {
-                    prepared = true
-                    cropToFill(it.videoWidth, it.videoHeight)
-                    if (wantsPlay) it.start()
-                }
-                setOnErrorListener { _, what, extra ->
-                    Log.w("Nexus", "No se pudo reproducir el video de fondo ($what/$extra)")
-                    true
-                }
-                prepareAsync()
-            }
-        } catch (e: Exception) {
-            // Archivo borrado o permiso perdido: se queda el fondo oscuro.
-            Log.w("Nexus", "No se pudo abrir el video de fondo", e)
-        }
-    }
-
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
-        mediaPlayer?.let { if (prepared) cropToFill(it.videoWidth, it.videoHeight) }
-    }
-
-    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        release()
-        return true
-    }
-
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-
-    /** Escala tipo “recortar”: el video llena la pantalla sin deformarse. */
-    private fun cropToFill(videoW: Int, videoH: Int) {
-        val v = view ?: return
-        if (videoW <= 0 || videoH <= 0 || v.width == 0 || v.height == 0) return
-        val viewW = v.width.toFloat()
-        val viewH = v.height.toFloat()
-        val scale = maxOf(viewW / videoW, viewH / videoH)
-        v.setTransform(Matrix().apply { setScale(videoW * scale / viewW, videoH * scale / viewH, viewW / 2, viewH / 2) })
-    }
-
-    fun pause() {
-        wantsPlay = false
-        mediaPlayer?.let { if (prepared && it.isPlaying) it.pause() }
-    }
-
-    fun resume() {
-        wantsPlay = true
-        mediaPlayer?.let { if (prepared && !it.isPlaying) it.start() }
-    }
-
-    fun release() {
-        prepared = false
-        mediaPlayer?.release()
-        mediaPlayer = null
-        surface?.release()
-        surface = null
-    }
+/** Escala tipo “recortar”: el video llena la pantalla sin deformarse. */
+private fun TextureView.cropToFill(videoW: Int, videoH: Int) {
+    if (videoW <= 0 || videoH <= 0 || width == 0 || height == 0) return
+    val viewW = width.toFloat()
+    val viewH = height.toFloat()
+    val scale = maxOf(viewW / videoW, viewH / videoH)
+    setTransform(Matrix().apply { setScale(videoW * scale / viewW, videoH * scale / viewH, viewW / 2, viewH / 2) })
 }

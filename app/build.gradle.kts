@@ -77,6 +77,7 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.media3.exoplayer)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
