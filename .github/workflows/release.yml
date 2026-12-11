@@ -4,6 +4,7 @@ name: Release
 # Secretos necesarios (Settings → Secrets and variables → Actions):
 #   KEYSTORE_BASE64   el .jks en base64 (PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("nexus-release.jks")))
 #   KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+# Sin esos secretos no compila nada y termina bien: la versión se publica a mano (ver docs/PUBLICACION.md).
 on:
   push:
     tags: ['v*']
@@ -12,7 +13,26 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.key.outputs.ok }}
+    steps:
+      - name: Comprobar clave de firma
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Sin el secreto KEYSTORE_BASE64 no se compila la release automática; se publica a mano (docs/PUBLICACION.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
+    needs: check
+    if: needs.check.outputs.signing == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +48,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then echo "Falta el secreto KEYSTORE_BASE64"; exit 1; fi
           echo "$KEYSTORE_BASE64" | base64 --decode > nexus-release.jks
           {
             echo "storeFile=nexus-release.jks"
@@ -42,10 +61,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "nexus-library-${GITHUB_REF_NAME}.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "nexus-library-${GITHUB_REF_NAME}.aab"
-          gh release create "$GITHUB_REF_NAME" --draft --generate-notes \
-            "nexus-library-${GITHUB_REF_NAME}.apk" "nexus-library-${GITHUB_REF_NAME}.aab"
+          # Mismo nombre en todas las versiones: el README enlaza releases/latest/download/NexusLibrary.apk.
+          cp app/build/outputs/apk/release/app-release.apk NexusLibrary.apk
+          cp app/build/outputs/bundle/release/app-release.aab NexusLibrary.aab
+          gh release create "$GITHUB_REF_NAME" --draft --generate-notes NexusLibrary.apk NexusLibrary.aab
       - name: Borrar clave
         if: always()
         run: rm -f nexus-release.jks keystore.properties

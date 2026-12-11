@@ -89,7 +89,12 @@ leen con el selector de carpetas del sistema (SAF).
 
 ## 7. Otras tiendas
 
-- **GitHub Releases:** sube el APK de `assembleRelease` firmado. El workflow `release.yml` lo hace al crear un tag
-  `v*` si configuras los secretos del repositorio (ver el archivo).
+- **GitHub Releases:** sube el APK de `assembleRelease` firmado con el nombre `NexusLibrary.apk`: el README enlaza
+  `releases/latest/download/NexusLibrary.apk`, que siempre apunta a la última versión. El workflow `release.yml` lo
+  hace al crear un tag `v*` si configuras los secretos del repositorio; sin ellos termina sin compilar nada.
+  Las versiones publicadas hasta ahora están firmadas con la clave de depuración de este equipo
+  (`%USERPROFILE%\.android\debug.keystore`, lo mismo que `-PnexusSignWithDebug=true`). Android solo instala una
+  actualización encima si viene firmada con la misma clave: guarda ese archivo, y si algún día cambias a una clave
+  propia, avisa en la versión que hay que desinstalar la anterior (exportando antes la copia de seguridad).
 - **F-Droid:** el proyecto no usa servicios de Google ni librerías propietarias. Haría falta una receta de metadatos
   y builds reproducibles.
