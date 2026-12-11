@@ -28,7 +28,20 @@ data class ActiveSession(
     val packageName: String,
     val startedAt: Long,
     val saved: SavedSystemState,
-)
+    /**
+     * Desde cuándo está el modo juego activado a mano (mosaico de ajustes rápidos), o null. Ese modo sigue
+     * activo entre partidas: al terminar un juego se vuelve a él en vez de restaurar el sistema.
+     */
+    val manualSince: Long? = null,
+) {
+    /** Modo juego manual sin ninguna partida en curso. */
+    val isManualOnly: Boolean get() = gameId.isEmpty()
+
+    companion object {
+        fun manual(since: Long, saved: SavedSystemState) =
+            ActiveSession(gameId = "", gameTitle = "", packageName = "", startedAt = since, saved = saved, manualSince = since)
+    }
+}
 
 @Singleton
 class BoosterStore @Inject constructor(

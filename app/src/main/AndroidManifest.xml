@@ -7,6 +7,15 @@
     <!-- Ver las apps lanzables (juegos y emuladores) sin pedir QUERY_ALL_PACKAGES. -->
     <!-- Indicador de red en la barra superior. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Aviso al conectar un control (opcional, se activa en Ajustes): ver cuándo se conecta un control Bluetooth. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Funciona igual en teléfonos sin Bluetooth (solo con controles USB). -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
 
     <queries>
         <intent>
@@ -112,6 +121,46 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_playtime_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ConsoleWidgetReceiver"
+            android:exported="true"
+            android:label="Juegos de una consola">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_console_info" />
+        </receiver>
+
+        <!-- Elegir la consola del widget (al colocarlo o tocando su nombre). Sin afinidad: al terminar se vuelve
+             al escritorio, no a Nexus. -->
+        <activity
+            android:name=".widget.ConsoleWidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Elegir consola"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Nexus">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Aviso al conectar un control: apagado hasta que se activa en Ajustes → Mando. Solo el sistema envía
+             estas difusiones (protegidas), por eso va exportado sin permiso. -->
+        <receiver
+            android:name=".input.ControllerConnectionReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+                <action android:name="android.hardware.usb.action.USB_DEVICE_DETACHED" />
+            </intent-filter>
         </receiver>
 
         <!-- WorkManager se inicializa desde NexusApplication (Hilt), no automáticamente. -->

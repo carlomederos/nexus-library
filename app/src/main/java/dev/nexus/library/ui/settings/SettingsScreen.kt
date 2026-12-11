@@ -2,8 +2,12 @@ package dev.nexus.library.ui.settings
 
 import dev.nexus.library.ui.common.RightStickScroll
 import dev.nexus.library.core.model.BackgroundMode
+import android.Manifest
 import android.net.Uri
 import android.content.Intent
+import android.provider.Settings
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nexus.library.core.designsystem.component.NexusCutShape
+import dev.nexus.library.core.designsystem.component.nexusSwitchColors
 import dev.nexus.library.core.designsystem.theme.NexusColors
 import dev.nexus.library.ui.common.CollectMessages
 
@@ -210,6 +215,7 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 style = MaterialTheme.typography.bodyMedium,
                 color = NexusColors.TextSecondary,
             )
+            ControllerAlertsSetting(viewModel)
         }
 
         Section("Biblioteca") {
@@ -270,6 +276,67 @@ fun SettingsScreen(onOpenEmulators: () -> Unit, viewModel: SettingsViewModel = h
                 color = NexusColors.TextSecondary,
             )
         }
+    }
+}
+
+/** “Avisar al conectar un control”: al activarlo pide los permisos que falten (Bluetooth y notificaciones). */
+@Composable
+private fun ControllerAlertsSetting(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val on by viewModel.controllerAlertsOn.collectAsStateWithLifecycle()
+    var missing by remember { mutableStateOf(viewModel.missingControllerPermissions()) }
+    var asked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        missing = viewModel.missingControllerPermissions()
+        onPauseOrDispose { }
+    }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        asked = true
+        missing = viewModel.missingControllerPermissions()
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text("Avisar al conectar un control", style = MaterialTheme.typography.titleMedium, color = NexusColors.TextPrimary)
+            Text(
+                "Al conectar un control por Bluetooth o USB te sale un aviso para abrir Nexus o activar el modo juego. " +
+                    "No aparece si ya estás en Nexus o jugando.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = { enable ->
+                viewModel.setControllerAlerts(enable)
+                if (enable && missing.isNotEmpty()) request.launch(missing.toTypedArray())
+            },
+            colors = nexusSwitchColors(),
+        )
+    }
+    if (on && missing.isNotEmpty()) {
+        val bluetooth = Manifest.permission.BLUETOOTH_CONNECT in missing
+        val notifications = Manifest.permission.POST_NOTIFICATIONS in missing
+        Text(
+            when {
+                bluetooth && notifications -> "Faltan permisos: “Dispositivos cercanos” (para ver los controles Bluetooth) y notificaciones."
+                bluetooth -> "Falta el permiso “Dispositivos cercanos”: sin él solo se detectan los controles USB."
+                else -> "Faltan las notificaciones: sin ellas no te puede avisar."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = NexusColors.Warning,
+        )
+        OutlinedButton(
+            shape = NexusCutShape,
+            onClick = {
+                if (!asked) {
+                    request.launch(missing.toTypedArray())
+                } else {
+                    // Ya se negó una vez: Android no vuelve a preguntar, hay que darlo en la ficha de la app.
+                    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    try { context.startActivity(details) } catch (_: ActivityNotFoundException) { }
+                }
+            },
+        ) { Text(if (asked) "Abrir permisos de Nexus" else "Conceder", color = NexusColors.Warning) }
     }
 }
 

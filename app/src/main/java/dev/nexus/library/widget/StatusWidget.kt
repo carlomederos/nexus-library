@@ -45,12 +45,15 @@ import androidx.glance.unit.ColorProvider
 import dev.nexus.library.R
 import dev.nexus.library.booster.DeviceStats
 import dev.nexus.library.booster.ThermalLevel
+import dev.nexus.library.input.ControllerInfo
+import dev.nexus.library.input.Controllers
 import java.util.Date
 import kotlin.math.roundToInt
 
 /**
  * Estado del teléfono antes de jugar: un veredicto (“Listo para jugar”, “Se está calentando”…) y batería,
- * temperatura, RAM y espacio libre. Pequeño, en barras; ancho, en anillos. Tócalo para actualizarlo.
+ * temperatura, RAM y espacio libre; con un control conectado, su batería ocupa el lugar del espacio libre.
+ * Pequeño, en barras; ancho, en anillos; alto, en tarjetas. Tócalo para actualizarlo.
  */
 class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
 
@@ -62,6 +65,7 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
         val storageTotal: Long?,
         val ramUsed: Long?,
         val ramTotal: Long?,
+        val controller: ControllerInfo?,
         val updated: String,
     )
 
@@ -103,6 +107,7 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
             storageTotal = storage?.totalBytes,
             ramUsed = memory?.let { it.totalMem - it.availMem },
             ramTotal = memory?.totalMem,
+            controller = runCatching { Controllers.connected().firstOrNull() }.getOrNull(),
             updated = DateFormat.getTimeFormat(context).format(Date()),
         )
     }
@@ -110,7 +115,7 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
     @Composable
     private fun Content(data: Data) {
         val size = LocalSize.current
-        val verdict = verdict(data.stats)
+        val verdict = verdict(data.stats, data.controller)
         val metrics = metrics(data)
         WidgetRoot(refreshAction(WidgetKind.STATUS)) {
             when {
@@ -326,14 +331,17 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
         )
     }
 
-    private fun verdict(s: DeviceStats): Verdict {
+    private fun verdict(s: DeviceStats, controller: ControllerInfo?): Verdict {
         val battery = s.batteryPercent
         val ram = s.ramPercent ?: 0
+        val pad = controller?.batteryPercent?.takeUnless { controller.charging }
         return when {
             s.thermal >= ThermalLevel.HOT -> Verdict("Se está calentando", WidgetColors.Danger)
             battery != null && battery <= 15 && !s.charging -> Verdict("Batería baja", WidgetColors.Danger)
+            pad != null && pad <= 10 -> Verdict("Carga el control", WidgetColors.Danger)
             s.thermal == ThermalLevel.WARM -> Verdict("Un poco tibio", WidgetColors.Warn)
             ram >= 90 -> Verdict("RAM casi llena", WidgetColors.Warn)
+            pad != null && pad <= 20 -> Verdict("Carga el control", WidgetColors.Warn)
             battery != null && battery <= 30 && !s.charging -> Verdict("Batería a medias", WidgetColors.Warn)
             else -> Verdict("Listo para jugar", WidgetColors.Glow)
         }
@@ -363,6 +371,8 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
                     tint = if (low) WidgetColors.Danger else if (s.charging) WidgetColors.Glow else WidgetColors.Cyan,
                 ),
             )
+            // El control va junto a la batería del teléfono: las dos cargas, lado a lado.
+            data.controller?.let { add(controllerMetric(it)) }
             val (tStart, tEnd, tTint) = when (s.thermal) {
                 ThermalLevel.NORMAL -> Triple(WidgetColors.GLOW, WidgetColors.GLOW_LIGHT, WidgetColors.Glow)
                 ThermalLevel.WARM -> Triple(WidgetColors.WARN, WidgetColors.WARN_LIGHT, WidgetColors.Warn)
@@ -401,7 +411,8 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
             )
             val free = data.storageFree
             val total = data.storageTotal
-            if (free != null && total != null && total > 0) {
+            // Con control, su batería importa más que el espacio libre (que casi no cambia).
+            if (free != null && total != null && total > 0 && data.controller == null) {
                 val used = 1f - free.toFloat() / total
                 add(
                     Metric(
@@ -418,6 +429,28 @@ class StatusWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
                 )
             }
         }
+    }
+
+    /** Batería del control; si no la informa, solo que está conectado (anillo lleno con ✓). */
+    private fun controllerMetric(c: ControllerInfo): Metric {
+        val percent = c.batteryPercent
+        val low = percent != null && percent <= 20 && !c.charging
+        val (start, end, tint) = when {
+            low -> Triple(WidgetColors.WARN, WidgetColors.DANGER_LIGHT, WidgetColors.Warn)
+            percent == null -> Triple(WidgetColors.ACCENT, WidgetColors.ACCENT_LIGHT, WidgetColors.Accent)
+            else -> Triple(WidgetColors.GLOW, WidgetColors.CYAN, WidgetColors.Glow)
+        }
+        return Metric(
+            icon = R.drawable.ic_widget_gamepad,
+            label = "Control",
+            title = "Control",
+            detail = if (c.charging) "Cargando" else c.name,
+            value = percent?.let { "$it%" } ?: "✓",
+            fraction = (percent ?: 100) / 100f,
+            start = start,
+            end = end,
+            tint = tint,
+        )
     }
 
     /** “3,4 GB” (con un decimal, para la RAM). */

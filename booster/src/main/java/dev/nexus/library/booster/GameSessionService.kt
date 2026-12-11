@@ -28,8 +28,9 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Servicio en primer plano mientras se juega: detecta cuándo sales del juego (con “Acceso a uso”),
- * muestra el overlay y avisa si el teléfono se calienta. Al terminar, el manager restaura todo.
+ * Servicio en primer plano mientras el modo juego está activo: detecta cuándo sales del juego (con “Acceso a
+ * uso”), muestra el overlay durante la partida y avisa si el teléfono se calienta. Sigue a la sesión actual
+ * (modo manual → partida → modo manual) y se detiene cuando ya no hay ninguna; el manager restaura todo.
  */
 @AndroidEntryPoint
 class GameSessionService : Service() {
@@ -55,7 +56,7 @@ class GameSessionService : Service() {
             }
             return START_NOT_STICKY
         }
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "tu juego"
+        val title = intent?.getStringExtra(EXTRA_TITLE)
         ensureChannels()
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -68,30 +69,50 @@ class GameSessionService : Service() {
     }
 
     private suspend fun watch() {
-        val session = store.currentSession() ?: return stopSelf()
-        val settings = store.settings.first()
-        if (settings.overlay && permissions.canDrawOverlays()) {
-            overlay = SessionOverlay(this, session.gameTitle, music).also { it.show() }
-        }
         // La música se refleja en la burbuja en cuanto cambia (pausa, canción nueva, portada), sin esperar al ciclo.
+        var song: Triple<Boolean, String?, android.graphics.Bitmap?> = Triple(false, null, null)
         val musicJob = scope.launch {
-            combine(music.playingFlow, music.track) { playing, track -> playing to track }.collect { (playing, track) ->
-                overlay?.updateMusic(playing, track?.title, track?.art)
+            combine(music.playingFlow, music.track) { playing, track -> Triple(playing, track?.title, track?.art) }.collect {
+                song = it
+                overlay?.updateMusic(it.first, it.second, it.third)
             }
         }
-        var lastSeenInGame = session.startedAt
+        var watched: ActiveSession? = null
+        var settings = BoosterSettings()
+        var lastSeenInGame = 0L
         var warned = false
         while (scope.isActive) {
-            // ¿La sesión terminó desde otro lado (p. ej. al volver a Nexus)?
-            if (store.currentSession()?.startedAt != session.startedAt) break
+            // Sin sesión: terminó desde otro lado (botón “Terminar”, mosaico, al volver a Nexus…).
+            val session = store.currentSession() ?: break
+            if (session.startedAt != watched?.startedAt || session.gameId != watched?.gameId) {
+                // Sesión nueva: empezó una partida desde el modo manual, o terminó y se volvió a él.
+                watched = session
+                settings = store.settings.first()
+                lastSeenInGame = session.startedAt
+                warned = false
+                detector.reset()
+                overlay?.hide()
+                overlay = null
+                if (!session.isManualOnly && settings.overlay && permissions.canDrawOverlays()) {
+                    overlay = SessionOverlay(this, session.gameTitle, music).also {
+                        it.show()
+                        it.updateMusic(song.first, song.second, song.third)
+                    }
+                }
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, sessionNotification(session.gameTitle.takeUnless { session.isManualOnly }))
+            }
 
             val now = System.currentTimeMillis()
-            val foreground = withContext(Dispatchers.IO) { detector.foregroundPackage(since = session.startedAt, now = now) }
-            if (foreground == session.packageName) lastSeenInGame = now
-            if (SessionRules.shouldEnd(foreground, session.packageName, packageName, now, lastSeenInGame)) {
-                // Se cuenta hasta la última vez que se vio el juego, no el margen de espera.
-                withContext(NonCancellable) { manager.end(endedAt = lastSeenInGame) }
-                break
+            if (!session.isManualOnly) {
+                val foreground = withContext(Dispatchers.IO) { detector.foregroundPackage(since = session.startedAt, now = now) }
+                if (foreground == session.packageName) lastSeenInGame = now
+                if (SessionRules.shouldEnd(foreground, session.packageName, packageName, now, lastSeenInGame)) {
+                    // Se cuenta hasta la última vez que se vio el juego, no el margen de espera. Si el modo juego
+                    // estaba activado a mano, sigue activo (la próxima vuelta lo ve).
+                    withContext(NonCancellable) { manager.endGame(endedAt = lastSeenInGame) }
+                    continue
+                }
             }
 
             val stats = statsReader.read()
@@ -126,7 +147,8 @@ class GameSessionService : Service() {
         )
     }
 
-    private fun sessionNotification(title: String): Notification {
+    /** [title] null = modo juego activado a mano, sin partida en curso. */
+    private fun sessionNotification(title: String?): Notification {
         val endIntent = PendingIntent.getService(
             this, 0,
             Intent(this, GameSessionService::class.java).setAction(ACTION_END),
@@ -138,11 +160,11 @@ class GameSessionService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_SESSION)
             .setSmallIcon(R.drawable.ic_stat_game)
             .setContentTitle("Modo juego activo")
-            .setContentText("Jugando $title")
+            .setContentText(if (title != null) "Jugando $title" else "Elige un juego: sigue activo hasta que lo apagues")
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(openApp)
-            .addAction(0, "Terminar sesión", endIntent)
+            .addAction(0, if (title != null) "Terminar sesión" else "Desactivar", endIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
@@ -167,7 +189,8 @@ class GameSessionService : Service() {
         private const val THERMAL_ID = 4202
         private const val POLL_MS = 3_000L
 
-        fun startIntent(context: Context, title: String): Intent =
+        /** [title] null = modo juego manual, sin partida. */
+        fun startIntent(context: Context, title: String?): Intent =
             Intent(context, GameSessionService::class.java).putExtra(EXTRA_TITLE, title)
     }
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_mode_tile_label">Modo juego</string>
+    <string name="game_mode_tile_on">Activo</string>
+</resources>

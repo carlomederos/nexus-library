@@ -2,8 +2,9 @@
 <resources>
     <string name="widget_continue_description">Tu último juego listo para seguir. Más grande, también tus recientes.</string>
     <string name="widget_favorites_description">Tus favoritos en portadas: toca una y empieza a jugar.</string>
-    <string name="widget_status_description">Batería, temperatura, RAM y espacio: ¿listo para jugar?</string>
+    <string name="widget_status_description">Batería, temperatura, RAM y la batería de tu control: ¿listo para jugar?</string>
     <string name="widget_playtime_description">Tus horas de la semana, tu racha y tus juegos más jugados.</string>
+    <string name="widget_console_description">Los juegos de una consola (SNES, GBA, PSP…): eliges cuál al colocarlo.</string>
     <string name="widget_error_title">No se pudo cargar</string>
     <string name="widget_error_body">Toca para reintentar</string>
 </resources>

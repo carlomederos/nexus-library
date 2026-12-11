@@ -14,6 +14,7 @@ import dev.nexus.library.core.data.sync.LibrarySync
 import dev.nexus.library.core.model.AppBackground
 import dev.nexus.library.core.model.BackgroundMode
 import dev.nexus.library.home.HomeMode
+import dev.nexus.library.input.ControllerAlerts
 import java.io.IOException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val artwork: ArtworkRepository,
     private val backup: LibraryBackup,
     private val homeMode: HomeMode,
+    private val controllerAlerts: ControllerAlerts,
 ) : ViewModel() {
 
     val launcherMode: StateFlow<Boolean> = homeMode.enabled
@@ -49,6 +51,13 @@ class SettingsViewModel @Inject constructor(
     fun homeSettingsIntent(): Intent = homeMode.homeSettingsIntent()
 
     fun setLauncherMode(enabled: Boolean) = homeMode.setEnabled(enabled)
+
+    /** Aviso “Control conectado”. */
+    val controllerAlertsOn: StateFlow<Boolean> = controllerAlerts.enabled
+
+    fun setControllerAlerts(enabled: Boolean) = controllerAlerts.setEnabled(enabled)
+
+    fun missingControllerPermissions(): List<String> = controllerAlerts.missingPermissions()
 
     fun exportBackup(target: Uri) = launchBusy {
         try {

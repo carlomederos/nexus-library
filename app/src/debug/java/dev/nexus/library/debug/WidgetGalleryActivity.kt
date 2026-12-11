@@ -151,7 +151,8 @@ class WidgetGalleryActivity : ComponentActivity() {
                 id = "rom:seed$i",
                 title = title,
                 type = GameType.ROM,
-                platformId = listOf("snes", "gba", "n64", "psp")[i % 4],
+                // Los 8 primeros, repartidos en 4 consolas; los demás, de SNES (para el widget por consola).
+                platformId = if (i >= 8) "snes" else listOf("snes", "gba", "n64", "psp")[i % 4],
                 romUri = "content://seed/$i",
                 coverUrl = if (i == 5) null else cover.toURI().toString(),
                 heroUrl = if (i % 3 == 2) null else hero.toURI().toString(),
@@ -230,6 +231,10 @@ class WidgetGalleryActivity : ComponentActivity() {
             "Moto Rush 64" to (0xFFFF6B3D.toInt() to 0xFF5A1A0F.toInt()),
             "Crystal Quest: The Long Road Home" to (0xFF7CFFB2.toInt() to 0xFF1F5E4A.toInt()),
             "Shadow Arena" to (0xFF8892B0.toInt() to 0xFF151A28.toInt()),
+            "Comet Circuit" to (0xFF38D9FF.toInt() to 0xFF5A2A8C.toInt()),
+            "Lantern Woods" to (0xFFFFD36B.toInt() to 0xFF2D5A3A.toInt()),
+            "Iron Tide" to (0xFFFF8A65.toInt() to 0xFF26324F.toInt()),
+            "Mystic Forge" to (0xFFE07CFF.toInt() to 0xFF2A1240.toInt()),
         )
     }
 }

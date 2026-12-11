@@ -34,6 +34,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.nexus.library.R
+import dev.nexus.library.core.model.Game
 
 /** Letra estrecha para etiquetas y cifras, al estilo de los paneles de consola. */
 internal val Condensed = FontFamily("sans-serif-condensed")
@@ -194,11 +195,11 @@ internal fun BigNumber(value: String, unit: String, size: TextUnit = 34.sp, colo
     }
 }
 
-/** Sin datos que mostrar: explica qué hacer y abre Nexus al tocar. */
+/** Sin datos que mostrar: explica qué hacer y, al tocar, abre Nexus (u [onClick], con su [button]). */
 @Composable
-internal fun EmptyState(label: String, title: String, body: String) {
+internal fun EmptyState(label: String, title: String, body: String, onClick: Action? = null, button: String = "Abrir Nexus") {
     val context = LocalContext.current
-    WidgetRoot(openNexusAction(context)) {
+    WidgetRoot(onClick ?: openNexusAction(context)) {
         Column(GlanceModifier.fillMaxSize().padding(14.dp)) {
             WidgetLabel(label)
             Spacer(GlanceModifier.defaultWeight())
@@ -206,7 +207,36 @@ internal fun EmptyState(label: String, title: String, body: String) {
             Spacer(GlanceModifier.height(3.dp))
             Text(body, style = TextStyle(color = WidgetColors.Muted, fontSize = 12.sp), maxLines = 3)
             Spacer(GlanceModifier.height(10.dp))
-            Chip("Abrir Nexus", dot = WidgetColors.Glow)
+            Chip(button, dot = WidgetColors.Glow)
+        }
+    }
+}
+
+/** Portadas en cuadrícula ([CoverGrid]), centradas en el espacio que queda; cada una abre su juego. */
+@Composable
+internal fun CoverShelf(games: List<Game>, covers: List<Bitmap?>, grid: CoverGrid, gap: Dp, modifier: GlanceModifier) {
+    val context = LocalContext.current
+    val rowWidth = grid.tileWidth * grid.columns + gap * (grid.columns - 1)
+    Column(modifier, verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
+        games.take(grid.columns * grid.rows).chunked(grid.columns).forEachIndexed { r, line ->
+            if (r > 0) Spacer(GlanceModifier.height(gap))
+            Row(GlanceModifier.width(rowWidth)) {
+                line.forEachIndexed { c, game ->
+                    val play = playGameAction(context, game.id)
+                    Column(GlanceModifier.padding(start = if (c == 0) 0.dp else gap).clickable(play)) {
+                        CoverTile(covers.getOrNull(r * grid.columns + c), game.title, grid.tileWidth, grid.tileHeight, play)
+                        if (grid.titles) {
+                            Spacer(GlanceModifier.height(4.dp))
+                            Text(
+                                game.title,
+                                modifier = GlanceModifier.width(grid.tileWidth),
+                                style = TextStyle(color = WidgetColors.Muted, fontSize = 10.sp, textAlign = TextAlign.Center),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

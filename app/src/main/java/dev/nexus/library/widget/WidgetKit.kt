@@ -31,6 +31,7 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -112,13 +113,14 @@ internal object WidgetColors {
 
 /** Los cuatro widgets, para refrescarlos o reintentar desde un toque. */
 internal enum class WidgetKind {
-    CONTINUE, FAVORITES, STATUS, PLAYTIME;
+    CONTINUE, FAVORITES, STATUS, PLAYTIME, CONSOLE;
 
     fun widget(): GlanceAppWidget = when (this) {
         CONTINUE -> ContinueWidget()
         FAVORITES -> FavoritesWidget()
         STATUS -> StatusWidget()
         PLAYTIME -> PlaytimeWidget()
+        CONSOLE -> ConsoleWidget()
     }
 
     val receiver: Class<out GlanceAppWidgetReceiver>
@@ -127,6 +129,7 @@ internal enum class WidgetKind {
             FAVORITES -> FavoritesWidgetReceiver::class.java
             STATUS -> StatusWidgetReceiver::class.java
             PLAYTIME -> PlaytimeWidgetReceiver::class.java
+            CONSOLE -> ConsoleWidgetReceiver::class.java
         }
 }
 
@@ -200,6 +203,18 @@ internal suspend fun <T> safeLoad(what: String, block: suspend () -> T): T? = tr
 private val REFRESH_KEY = longPreferencesKey("nexus.widget.refresh")
 
 /** Hace que el widget vuelva a leer sus datos y se redibuje, tenga o no su sesión abierta. */
+/** Consola elegida para un widget por consola (id de [Platform]); sin elegir, la que tiene más juegos. */
+internal val CONSOLE_KEY = stringPreferencesKey("nexus.widget.console")
+
+/** Guarda la consola de un widget y lo vuelve a cargar con sus juegos. */
+internal suspend fun setWidgetConsole(context: Context, glanceId: GlanceId, platformId: String) {
+    updateAppWidgetState(context, glanceId) {
+        it[CONSOLE_KEY] = platformId
+        it[REFRESH_KEY] = (it[REFRESH_KEY] ?: 0L) + 1
+    }
+    ConsoleWidget().update(context, glanceId)
+}
+
 internal suspend fun refreshWidget(context: Context, kind: WidgetKind, glanceId: GlanceId) {
     updateAppWidgetState(context, glanceId) { it[REFRESH_KEY] = (it[REFRESH_KEY] ?: 0L) + 1 }
     kind.widget().update(context, glanceId)
@@ -207,19 +222,24 @@ internal suspend fun refreshWidget(context: Context, kind: WidgetKind, glanceId:
 
 /** [refreshWidget] para todos los widgets de Nexus que haya en el escritorio. */
 internal suspend fun refreshAllWidgets(context: Context) {
-    val manager = GlanceAppWidgetManager(context)
-    for (kind in WidgetKind.entries) {
-        for (id in manager.getGlanceIds(kind.widget().javaClass)) {
-            try {
-                refreshWidget(context, kind, id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(WIDGET_TAG, "No se pudo actualizar el widget $kind", e)
-            }
+    for (kind in WidgetKind.entries) refreshWidgets(context, kind)
+}
+
+/** Relee los datos de todos los widgets de un tipo que estén en el escritorio. */
+internal suspend fun refreshWidgets(context: Context, kind: WidgetKind) {
+    for (id in GlanceAppWidgetManager(context).getGlanceIds(kind.widget().javaClass)) {
+        try {
+            refreshWidget(context, kind, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(WIDGET_TAG, "No se pudo actualizar el widget $kind", e)
         }
     }
 }
+
+/** Al conectar o desconectar un control: el widget de Estado muestra (o quita) su batería. */
+suspend fun refreshStatusWidgets(context: Context) = refreshWidgets(context, WidgetKind.STATUS)
 
 /**
  * Los datos que dibuja un widget: [initial] (leídos al abrir la sesión) y, cada vez que se pide [refreshWidget]

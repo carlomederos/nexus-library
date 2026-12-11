@@ -23,9 +23,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import dev.nexus.library.R
 import dev.nexus.library.core.model.Game
@@ -88,11 +86,9 @@ class FavoritesWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
         val gridWidth = size.width - PAD * 2
         val gridHeight = size.height - PAD * 2 - HEADER - GAP
         val grid = CoverGrid.fit(gridWidth, gridHeight, data.games.size, GAP, TITLE)
-        val shown = data.games.take(grid.columns * grid.rows)
-        val rowWidth = grid.tileWidth * grid.columns + GAP * (grid.columns - 1)
-        val favorites = min(data.favorites, shown.size)
+        val favorites = minOf(data.favorites, grid.columns * grid.rows, data.games.size)
         val label = when {
-            favorites == shown.size -> "Favoritos"
+            favorites == minOf(grid.columns * grid.rows, data.games.size) -> "Favoritos"
             favorites > 0 -> if (size.width >= 300.dp) "Favoritos y recientes" else "Tus juegos"
             data.recent > 0 -> "Recientes"
             else -> "Tu biblioteca"
@@ -116,38 +112,7 @@ class FavoritesWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
                     )
                 }
                 Spacer(GlanceModifier.height(GAP))
-                Column(
-                    GlanceModifier.fillMaxWidth().defaultWeight(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    shown.chunked(grid.columns).forEachIndexed { r, line ->
-                        if (r > 0) Spacer(GlanceModifier.height(GAP))
-                        Row(GlanceModifier.width(rowWidth)) {
-                            line.forEachIndexed { c, game ->
-                                val index = r * grid.columns + c
-                                Tile(game, data.covers[index], grid, first = c == 0)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun Tile(game: Game, cover: Bitmap?, grid: CoverGrid, first: Boolean) {
-        val play = playGameAction(LocalContext.current, game.id)
-        Column(GlanceModifier.padding(start = if (first) 0.dp else GAP).clickable(play)) {
-            CoverTile(cover, game.title, grid.tileWidth, grid.tileHeight, play)
-            if (grid.titles) {
-                Spacer(GlanceModifier.height(4.dp))
-                Text(
-                    game.title,
-                    modifier = GlanceModifier.width(grid.tileWidth),
-                    style = TextStyle(color = WidgetColors.Muted, fontSize = 10.sp, textAlign = TextAlign.Center),
-                    maxLines = 1,
-                )
+                CoverShelf(data.games, data.covers, grid, GAP, GlanceModifier.fillMaxWidth().defaultWeight())
             }
         }
     }

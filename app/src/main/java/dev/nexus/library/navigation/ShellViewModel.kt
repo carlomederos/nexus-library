@@ -52,8 +52,12 @@ class ShellViewModel @Inject constructor(
 
     fun onResume() {
         viewModelScope.launch {
-            // Volver a Nexus = terminó la partida: se restaura el sistema y se suma el tiempo jugado.
-            runCatching { sessions.end() }.onFailure { Log.w("Nexus", "Fallo al cerrar la sesión de juego", it) }
+            // Volver a Nexus = terminó la partida: se suma el tiempo jugado y se restaura el sistema (salvo que el
+            // modo juego esté activado a mano desde ajustes rápidos: ese sigue hasta que lo apagues).
+            runCatching {
+                sessions.endGame()
+                sessions.ensureService()
+            }.onFailure { Log.w("Nexus", "Fallo al cerrar la sesión de juego", it) }
             try {
                 librarySync.syncInstalledApps()
                 romLibrary.scanIfStale(maxAgeMs = ROM_RESCAN_INTERVAL_MS)

@@ -2,8 +2,13 @@ package dev.nexus.library.ui.booster
 
 import dev.nexus.library.ui.common.RightStickScroll
 import android.Manifest
+import android.app.StatusBarManager
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.graphics.drawable.Icon
 import android.os.Build
+import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -21,7 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,9 +39,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nexus.library.booster.BoosterPermission
+import dev.nexus.library.booster.GameMode
 import dev.nexus.library.booster.SessionRules
 import dev.nexus.library.booster.ThermalLevel
 import dev.nexus.library.core.designsystem.component.NexusCutShape
+import dev.nexus.library.core.designsystem.component.nexusSwitchColors
 import dev.nexus.library.core.designsystem.theme.NexusColors
 
 @Composable
@@ -82,13 +88,21 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                 Stat("Estado", stats?.thermal?.label ?: "—", color = thermalColor(stats?.thermal))
             }
             session?.let { s ->
+                val elapsed = SessionRules.formatElapsed(System.currentTimeMillis() - s.startedAt)
                 Text(
-                    "● Jugando ${s.gameTitle} · ${SessionRules.formatElapsed(System.currentTimeMillis() - s.startedAt)}",
+                    if (s.isManualOnly) "● Modo juego activado · $elapsed" else "● Jugando ${s.gameTitle} · $elapsed",
                     style = MaterialTheme.typography.titleMedium,
                     color = NexusColors.Glow,
                 )
+                if (s.manualSince != null) {
+                    Text(
+                        "Lo activaste a mano: sigue puesto entre partidas hasta que lo apagues.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NexusColors.TextSecondary,
+                    )
+                }
                 OutlinedButton(shape = NexusCutShape, onClick = viewModel::endSession) {
-                    Text("Terminar sesión y restaurar", color = NexusColors.TextPrimary)
+                    Text(if (s.isManualOnly) "Desactivar y restaurar" else "Terminar sesión y restaurar", color = NexusColors.TextPrimary)
                 }
             }
         }
@@ -137,6 +151,27 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
         }
 
         Card {
+            Text("Modo juego en ajustes rápidos", style = MaterialTheme.typography.titleMedium, color = NexusColors.TextPrimary)
+            Text(
+                "Con el botón “Modo juego” de la barra de notificaciones lo activas sin buscar la app: aplica estos ajustes, " +
+                    "abre Nexus y se queda puesto entre partidas hasta que lo vuelvas a tocar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = NexusColors.TextSecondary,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                OutlinedButton(shape = NexusCutShape, onClick = { requestAddTile(context) }) {
+                    Text("Agregar a ajustes rápidos", color = NexusColors.TextPrimary)
+                }
+            } else {
+                Text(
+                    "Para agregarlo: desliza la barra de notificaciones, toca el lápiz (editar) y arrastra “Modo juego”.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NexusColors.TextMuted,
+                )
+            }
+        }
+
+        Card {
             Text("Detección de fin de partida", style = MaterialTheme.typography.titleMedium, color = NexusColors.TextPrimary)
             Text(
                 if (has(BoosterPermission.USAGE)) {
@@ -178,6 +213,26 @@ fun BoosterScreen(viewModel: BoosterViewModel = hiltViewModel()) {
                 color = NexusColors.TextSecondary,
             )
         }
+    }
+}
+
+/** Pide al sistema agregar el mosaico “Modo juego” a los ajustes rápidos (Android 13+, con su propio diálogo). */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun requestAddTile(context: Context) {
+    val statusBar = context.getSystemService(StatusBarManager::class.java) ?: return
+    statusBar.requestAddTileService(
+        GameMode.tileComponent(context),
+        context.getString(dev.nexus.library.booster.R.string.game_mode_tile_label),
+        Icon.createWithResource(context, dev.nexus.library.booster.R.drawable.ic_qs_game_mode),
+        context.mainExecutor,
+    ) { result ->
+        val message = when (result) {
+            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Listo: lo tienes en la barra de notificaciones"
+            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Ya está en tus ajustes rápidos"
+            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> null
+            else -> "No se pudo agregar: hazlo desde el lápiz de los ajustes rápidos"
+        }
+        message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 }
 
@@ -239,7 +294,7 @@ private fun ToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = NexusColors.Glow, checkedThumbColor = NexusColors.Void),
+            colors = nexusSwitchColors(),
         )
     }
 }

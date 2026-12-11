@@ -13,6 +13,11 @@ class ForegroundAppDetector @Inject constructor(
 ) {
     private var last: String? = null
 
+    /** Olvida la última app vista (al empezar otra sesión en el mismo servicio). */
+    fun reset() {
+        last = null
+    }
+
     /**
      * Solo cuenta eventos desde [since] (inicio de la sesión): antes de eso, la app en primer plano
      * era Nexus y no significa que hayas vuelto. null = todavía sin datos o sin permiso.

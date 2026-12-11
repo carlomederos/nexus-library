@@ -1,7 +1,9 @@
 package dev.nexus.library
 
+import android.app.NotificationManager
 import android.view.WindowManager
 import android.os.Build
+import dev.nexus.library.input.ControllerAlerts
 import dev.nexus.library.ui.common.LocalRightStickY
 import androidx.compose.runtime.mutableFloatStateOf
 import dev.nexus.library.core.designsystem.component.PadStyle
@@ -25,8 +27,15 @@ import androidx.core.view.WindowInsetsControllerCompat
 import dev.nexus.library.core.designsystem.component.LocalGamepadActive
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import dev.nexus.library.booster.GameMode
+import dev.nexus.library.booster.GameSessionManager
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 import dev.nexus.library.core.designsystem.theme.NexusTheme
 import dev.nexus.library.input.Gamepad
+import dev.nexus.library.input.NexusVisibility
 import dev.nexus.library.input.LocalShellCommands
 import dev.nexus.library.input.ShellCommand
 import dev.nexus.library.navigation.NexusAppShell
@@ -34,6 +43,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var sessions: GameSessionManager
 
     private val commands = MutableSharedFlow<ShellCommand>(extraBufferCapacity = 8)
 
@@ -75,6 +86,7 @@ class MainActivity : ComponentActivity() {
             .mapNotNull(InputDevice::getDevice)
             .firstOrNull { Gamepad.isFromGamepad(it.sources) && !it.isVirtual }
             ?.let(::rememberPad)
+        if (savedInstanceState == null) startGameModeIfAsked(intent)
         setContent {
             NexusTheme {
                 CompositionLocalProvider(
@@ -93,6 +105,18 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) commands.tryEmit(ShellCommand.GO_HOME)
+        startGameModeIfAsked(intent)
+    }
+
+    /** Mosaico “Modo juego” o notificación de control conectado: activa el modo juego ya con Nexus visible. */
+    private fun startGameModeIfAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(GameMode.EXTRA_START, false) != true) return
+        intent.removeExtra(GameMode.EXTRA_START)
+        lifecycleScope.launch {
+            runCatching { sessions.startManual() }
+                .onSuccess { Toast.makeText(this@MainActivity, "Modo juego activado: elige un juego", Toast.LENGTH_SHORT).show() }
+                .onFailure { android.util.Log.w("Nexus", "No se pudo activar el modo juego", it) }
+        }
     }
 
     // Activity.dispatchKeyEvent es API pública; androidx.core la marca @RestrictTo en su ComponentActivity (falso positivo).
@@ -162,6 +186,18 @@ class MainActivity : ComponentActivity() {
             if (right > 0.5f) rightTriggerDown = true else if (right < 0.2f) rightTriggerDown = false
         }
         return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        NexusVisibility.mainResumed = true
+        // El aviso “Control conectado” ya cumplió: sus botones no lo quitan solos (solo tocar el aviso lo hace).
+        getSystemService(NotificationManager::class.java)?.cancel(ControllerAlerts.NOTIFICATION_ID)
+    }
+
+    override fun onPause() {
+        NexusVisibility.mainResumed = false
+        super.onPause()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
