@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="25 24.3 50 50" width="512" height="512">
+<defs>
+  <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100"><stop offset="0" stop-color="#2A1F73"/><stop offset="0.55" stop-color="#151036"/><stop offset="1" stop-color="#0A0918"/></linearGradient>
+  <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="28" cy="18" r="75"><stop offset="0" stop-color="#7C5CFF" stop-opacity="0.38"/><stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="mintGlow" gradientUnits="userSpaceOnUse" cx="85" cy="90" r="60"><stop offset="0" stop-color="#2EE6A6" stop-opacity="0.16"/><stop offset="1" stop-color="#2EE6A6" stop-opacity="0"/></radialGradient>
+  <linearGradient id="violetL" gradientUnits="userSpaceOnUse" x1="34" y1="31" x2="34" y2="66"><stop offset="0" stop-color="#C9BCFF"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient>
+  <linearGradient id="violetR" gradientUnits="userSpaceOnUse" x1="66" y1="31" x2="66" y2="66"><stop offset="0" stop-color="#C9BCFF"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient>
+  <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="58.8" y1="29" x2="58.8" y2="66"><stop offset="0" stop-color="#5CF2C0"/><stop offset="1" stop-color="#38D9FF"/></linearGradient>
+</defs>
+<path d="M28.6,66H71.4A1.6,1.6 0,0 1 73,67.6V67.6A1.6,1.6 0,0 1 71.4,69.2H28.6A1.6,1.6 0,0 1 27,67.6V67.6A1.6,1.6 0,0 1 28.6,66Z" fill="#F2F4FA" fill-opacity="0.3"/>
+<path d="M32,31H36A2,2 0,0 1 38,33V64A2,2 0,0 1 36,66H32A2,2 0,0 1 30,64V33A2,2 0,0 1 32,31Z" fill="url(#violetL)"/><path d="M64,31H68A2,2 0,0 1 70,33V64A2,2 0,0 1 68,66H64A2,2 0,0 1 62,64V33A2,2 0,0 1 64,31Z" fill="url(#violetR)"/>
+<path d="M32.6,36H35.4A1,1 0,0 1 36.4,37V37A1,1 0,0 1 35.4,38H32.6A1,1 0,0 1 31.6,37V37A1,1 0,0 1 32.6,36Z" fill="#FFFFFF" fill-opacity="0.6"/><path d="M64.6,36H67.4A1,1 0,0 1 68.4,37V37A1,1 0,0 1 67.4,38H64.6A1,1 0,0 1 63.6,37V37A1,1 0,0 1 64.6,36Z" fill="#FFFFFF" fill-opacity="0.6"/>
+<g transform="rotate(-27 54.8 66)"><path d="M56.8,29H60.8A2,2 0,0 1 62.8,31V64A2,2 0,0 1 60.8,66H56.8A2,2 0,0 1 54.8,64V31A2,2 0,0 1 56.8,29Z" fill="url(#mint)"/><path d="M57.4,34H60.2A1,1 0,0 1 61.2,35V35A1,1 0,0 1 60.2,36H57.4A1,1 0,0 1 56.4,35V35A1,1 0,0 1 57.4,34Z" fill="#0B0A1C" fill-opacity="0.35"/></g>
+</svg>

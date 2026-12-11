@@ -1,47 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monograma “N” de Nexus: dos pilares violeta unidos por un trazo de luz menta → cian, con un punto de
-     “encendido”. Todo dentro de la zona segura (círculo de 66dp en el centro de 108dp). -->
+<!-- Logo “Estante”: tres juegos en un estante; el del centro, inclinado, forma la N. Lienzo de 100 unidades en 108dp: todo queda dentro de la zona segura del ícono adaptable. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Pilar izquierdo -->
-    <path android:pathData="M33,37A6,6 0,0 1,45 37L45,71A6,6 0,0 1,33 71Z">
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Estante -->
+    <path android:fillColor="#4CF2F4FA" android:pathData="M28.6,66H71.4A1.6,1.6 0,0 1 73,67.6V67.6A1.6,1.6 0,0 1 71.4,69.2H28.6A1.6,1.6 0,0 1 27,67.6V67.6A1.6,1.6 0,0 1 28.6,66Z" />
+    <!-- Juegos de los lados (los trazos rectos de la N) -->
+    <path android:pathData="M32,31H36A2,2 0,0 1 38,33V64A2,2 0,0 1 36,66H32A2,2 0,0 1 30,64V33A2,2 0,0 1 32,31Z">
         <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="39" android:startY="31"
-                android:endX="39" android:endY="77"
-                android:startColor="#FFB8A6FF"
-                android:endColor="#FF6A4BF0" />
+            <gradient android:type="linear" android:startX="34" android:startY="31" android:endX="34" android:endY="66">
+                <item android:offset="0" android:color="#FFC9BCFF" />
+                <item android:offset="1" android:color="#FF7C5CFF" />
+            </gradient>
         </aapt:attr>
     </path>
-    <!-- Pilar derecho -->
-    <path android:pathData="M63,37A6,6 0,0 1,75 37L75,71A6,6 0,0 1,63 71Z">
+    <path android:pathData="M64,31H68A2,2 0,0 1 70,33V64A2,2 0,0 1 68,66H64A2,2 0,0 1 62,64V33A2,2 0,0 1 64,31Z">
         <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="69" android:startY="31"
-                android:endX="69" android:endY="77"
-                android:startColor="#FFB8A6FF"
-                android:endColor="#FF6A4BF0" />
+            <gradient android:type="linear" android:startX="66" android:startY="31" android:endX="66" android:endY="66">
+                <item android:offset="0" android:color="#FFC9BCFF" />
+                <item android:offset="1" android:color="#FF7C5CFF" />
+            </gradient>
         </aapt:attr>
     </path>
-    <!-- Trazo de luz diagonal -->
-    <path android:pathData="M34.5,33.5L45.5,31L73.5,74.5L62.5,77Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="38" android:startY="32"
-                android:endX="70" android:endY="76"
-                android:startColor="#FF2EE6A6"
-                android:endColor="#FF38D9FF" />
-        </aapt:attr>
-    </path>
-    <!-- Punto de encendido -->
-    <path
-        android:fillColor="#FF2EE6A6"
-        android:pathData="M78,28m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="#99FFFFFF" android:pathData="M32.6,36H35.4A1,1 0,0 1 36.4,37V37A1,1 0,0 1 35.4,38H32.6A1,1 0,0 1 31.6,37V37A1,1 0,0 1 32.6,36Z" />
+    <path android:fillColor="#99FFFFFF" android:pathData="M64.6,36H67.4A1,1 0,0 1 68.4,37V37A1,1 0,0 1 67.4,38H64.6A1,1 0,0 1 63.6,37V37A1,1 0,0 1 64.6,36Z" />
+    <!-- Juego inclinado: la diagonal de la N -->
+    <group android:rotation="-27" android:pivotX="54.8" android:pivotY="66">
+        <path android:pathData="M56.8,29H60.8A2,2 0,0 1 62.8,31V64A2,2 0,0 1 60.8,66H56.8A2,2 0,0 1 54.8,64V31A2,2 0,0 1 56.8,29Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="58.8" android:startY="29" android:endX="58.8" android:endY="66">
+                    <item android:offset="0" android:color="#FF5CF2C0" />
+                    <item android:offset="1" android:color="#FF38D9FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#590B0A1C" android:pathData="M57.4,34H60.2A1,1 0,0 1 61.2,35V35A1,1 0,0 1 60.2,36H57.4A1,1 0,0 1 56.4,35V35A1,1 0,0 1 57.4,34Z" />
+    </group>
 </vector>

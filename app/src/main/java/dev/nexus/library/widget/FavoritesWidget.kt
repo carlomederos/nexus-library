@@ -101,7 +101,7 @@ class FavoritesWidget : GlanceAppWidget(errorUiLayout = R.layout.widget_error) {
                 ) {
                     WidgetLabel(
                         label,
-                        icon = if (favorites > 0) R.drawable.ic_widget_star else R.drawable.ic_widget_logo,
+                        icon = if (favorites > 0) R.drawable.ic_widget_star else R.drawable.ic_nexus_mark,
                         tint = if (favorites > 0) WidgetColors.Warn else null,
                     )
                     Spacer(GlanceModifier.defaultWeight())

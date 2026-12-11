@@ -12,5 +12,5 @@
         android:layout_gravity="center"
         android:alpha="0.55"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_widget_logo" />
+        android:src="@drawable/ic_nexus_mark" />
 </FrameLayout>

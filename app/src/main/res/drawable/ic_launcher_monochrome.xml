@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Versión de un solo color para los iconos temáticos de Android 13+. -->
+<!-- Versión de un solo color para los íconos temáticos (Android 13+). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M33,37A6,6 0,0 1,45 37L45,71A6,6 0,0 1,33 71Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M63,37A6,6 0,0 1,75 37L75,71A6,6 0,0 1,63 71Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M34.5,33.5L45.5,31L73.5,74.5L62.5,77Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M78,28m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path android:fillColor="#8CFFFFFF" android:pathData="M28.6,66H71.4A1.6,1.6 0,0 1 73,67.6V67.6A1.6,1.6 0,0 1 71.4,69.2H28.6A1.6,1.6 0,0 1 27,67.6V67.6A1.6,1.6 0,0 1 28.6,66Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M32,31H36A2,2 0,0 1 38,33V64A2,2 0,0 1 36,66H32A2,2 0,0 1 30,64V33A2,2 0,0 1 32,31Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M64,31H68A2,2 0,0 1 70,33V64A2,2 0,0 1 68,66H64A2,2 0,0 1 62,64V33A2,2 0,0 1 64,31Z" />
+    <group android:rotation="-27" android:pivotX="54.8" android:pivotY="66">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M56.8,29H60.8A2,2 0,0 1 62.8,31V64A2,2 0,0 1 60.8,66H56.8A2,2 0,0 1 54.8,64V31A2,2 0,0 1 56.8,29Z" />
+    </group>
 </vector>

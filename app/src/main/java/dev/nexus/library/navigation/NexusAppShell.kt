@@ -1,5 +1,8 @@
 package dev.nexus.library.navigation
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import dev.nexus.library.R
 import dev.nexus.library.booster.TrackInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -347,16 +350,7 @@ private fun TopBar(
             .padding(start = side, end = side, top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            if (compact) "N" else "NEXUS",
-            style = MaterialTheme.typography.titleLarge.copy(
-                brush = Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan)),
-                fontWeight = FontWeight.Black,
-                letterSpacing = 4.sp,
-            ),
-            maxLines = 1,
-            modifier = Modifier.padding(end = if (compact) 14.dp else 20.dp),
-        )
+        NexusLogo(compact, Modifier.padding(end = if (compact) 14.dp else 20.dp))
         // LB/RB van pegados a las pestañas y en tamaño pequeño para no quitarles espacio.
         val glyph = if (compact) 18.dp else 22.dp
         if (gamepad) PadGlyph(PadButton.L1, Modifier.padding(end = 4.dp), size = glyph)
@@ -365,6 +359,30 @@ private fun TopBar(
         MusicChip(musicPlaying, musicTrack, compact, musicActions)
         StatusHud(compact)
     }
+    }
+}
+
+/** Logo de Nexus (el estante que forma la N); en pantallas anchas, con el nombre al lado. */
+@Composable
+private fun NexusLogo(compact: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(R.drawable.ic_nexus_mark),
+            contentDescription = "Nexus Library",
+            modifier = Modifier.size(if (compact) 30.dp else 34.dp),
+        )
+        if (!compact) {
+            Text(
+                "NEXUS",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    brush = Brush.horizontalGradient(listOf(NexusColors.Glow, NexusColors.GlowCyan)),
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 4.sp,
+                ),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
     }
 }
 

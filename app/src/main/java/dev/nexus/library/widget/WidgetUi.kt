@@ -69,7 +69,7 @@ internal fun Scrim(drawable: Int) {
 
 /** Etiqueta pequeña de sección: logo de Nexus (o un icono) y el título en mayúsculas. */
 @Composable
-internal fun WidgetLabel(text: String, icon: Int = R.drawable.ic_widget_logo, tint: ColorProvider? = null, color: ColorProvider = WidgetColors.Muted) {
+internal fun WidgetLabel(text: String, icon: Int = R.drawable.ic_nexus_mark, tint: ColorProvider? = null, color: ColorProvider = WidgetColors.Muted) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Image(
             ImageProvider(icon),
