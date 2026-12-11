@@ -11,7 +11,7 @@
 
 <br>
 
-<a href="https://github.com/carlomederos/nexus-library/releases/latest/download/NexusLibrary.apk"><img src="docs/images/descargar.png" alt="Descargar APK" width="308"></a>
+<a href="https://github.com/carlomederos/nexus-library/releases/latest/download/NexusLibrary.apk"><img src="docs/images/descargar.png" alt="Descargar APK" width="318"></a>
 
 <sub>Gratis · Sin anuncios · ≈ 4 MB · <a href="https://github.com/carlomederos/nexus-library/releases">Todas las versiones</a></sub>
 
